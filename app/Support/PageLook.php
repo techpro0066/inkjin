@@ -45,6 +45,58 @@ class PageLook
     ];
 
     /**
+     * Whether the artist has customized My Page appearance (standard or custom).
+     * Standard: banner and/or a non-default color scheme.
+     * Custom: backgrounds, non-default scheme, or box/text styling beyond new-artist defaults.
+     */
+    public static function hasCustomizedAppearance(UserDetail $detail): bool
+    {
+        if (trim((string) ($detail->personal_page_background_image ?? '')) !== '') {
+            return true;
+        }
+        if (trim((string) ($detail->page_bg_desktop ?? '')) !== '') {
+            return true;
+        }
+        if (trim((string) ($detail->page_bg_mobile ?? '')) !== '') {
+            return true;
+        }
+
+        $scheme = trim((string) ($detail->page_look_scheme ?? ''));
+        if ($scheme === '') {
+            $legacy = (string) ($detail->personal_page_color ?? '');
+            if ($legacy !== '' && ! in_array($legacy, ['default', 'midnight'], true)) {
+                return true;
+            }
+        } elseif ($scheme !== self::DEFAULT_SCHEME) {
+            return true;
+        }
+
+        if (($detail->page_look_mode ?? '') !== 'custom') {
+            return false;
+        }
+
+        $defaults = self::NEW_ARTIST_DEFAULTS;
+        $effect = (string) ($detail->page_box_effect ?? $defaults['page_box_effect']);
+        $opacity = (int) ($detail->page_box_opacity ?? $defaults['page_box_opacity']);
+        $box = strtoupper(self::normalizeHex($detail->page_box_color) ?: (string) $defaults['page_box_color']);
+        $radius = (string) ($detail->page_box_radius ?? $defaults['page_box_radius']);
+        $title = (string) ($detail->page_title_mode ?? $defaults['page_title_mode']);
+        $text = (string) ($detail->page_text_mode ?? $defaults['page_text_mode']);
+        $btn = (string) ($detail->page_button_mode ?? $defaults['page_button_mode']);
+
+        return $effect !== (string) $defaults['page_box_effect']
+            || $opacity !== (int) $defaults['page_box_opacity']
+            || $box !== strtoupper((string) $defaults['page_box_color'])
+            || $radius !== (string) $defaults['page_box_radius']
+            || $title !== (string) $defaults['page_title_mode']
+            || $text !== (string) $defaults['page_text_mode']
+            || $btn !== (string) $defaults['page_button_mode']
+            || self::normalizeHex($detail->page_title_color) !== null
+            || self::normalizeHex($detail->page_text_color) !== null
+            || self::normalizeHex($detail->page_button_color) !== null;
+    }
+
+    /**
      * BPLook-compatible state for the dashboard editor / public page.
      *
      * @return array{mode: string, scheme: string, banner: ?string, c: array<string, mixed>}

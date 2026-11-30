@@ -475,10 +475,10 @@
     .mp-dg .dcard.sortable-ghost { opacity: .4; }
     .mp-dg .dcard.sortable-chosen { box-shadow: 0 0 0 2px var(--pri, #3E007C); }
     .mp-dg #designsGrid.sorted .dcard { cursor: default; }
-    /* Match public page .dimg — full 4:5 design, no crop */
+    /* Match public page .dimg — full 3:4 design, no crop */
     .mp-dg .dcard-img {
       position: relative;
-      aspect-ratio: 4 / 5;
+      aspect-ratio: 3 / 4;
       height: auto;
       background: #fff center/contain no-repeat;
     }
@@ -651,9 +651,9 @@
 
     .design-field-section.scroll-mt-6 { scroll-margin-top: 1.5rem; }
 
-    /* Design preview stays 4:5; the source image is not altered in whole mode. */
+    /* Design preview stays 3:4; the source image is not altered in whole mode. */
     .design-image-upload-slot {
-      aspect-ratio: 4 / 5;
+      aspect-ratio: 3 / 4;
       width: 100%;
       position: relative;
     }
@@ -716,12 +716,12 @@
     #newDesignModal .nd-banner{border:1px solid #F3C9C9;background:#FDECEC;color:#C62828;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-bottom:14px}
     #newDesignModal .design-field-error{color:#C62828;font-size:12px;margin-top:6px}
     #newDesignModal .nd-img{border-radius:14px;overflow:hidden;position:relative;cursor:pointer}
-    #newDesignModal .nd-img.design-image-upload--empty{border:1.5px dashed var(--line);background:#FAF7FB;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center}
+    #newDesignModal .nd-img.design-image-upload--empty{border:1.5px dashed var(--line);background:#FAF7FB;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
     #newDesignModal .nd-img.design-image-upload--has-image{border:1px solid var(--line);aspect-ratio:auto;width:100%;max-width:300px}
     #newDesignModal .nd-img-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center}
     #newDesignModal .nd-img-empty .ms{font-size:36px;color:var(--faint)}
     #newDesignModal .nd-img-empty b{font-size:14px}
-    #newDesignModal .nd-img-frame{aspect-ratio:4/5;background:#fff;position:relative;overflow:hidden;border-radius:14px}
+    #newDesignModal .nd-img-frame{aspect-ratio:3/4;background:#fff;position:relative;overflow:hidden;border-radius:14px}
     #newDesignModal .nd-img-frame img{width:100%;height:100%;object-fit:contain;display:block}
     #newDesignModal .nd-img-frame.is-crop img{object-fit:cover}
     #newDesignModal .nd-ai-pill{position:absolute;left:10px;bottom:10px;background:#fff;color:#6A2BB8;z-index:2}
@@ -1216,7 +1216,7 @@
               </div>
             </div>
             <div class="row nd-img-meta">
-              <span class="faint" style="font-size:12px">Preview frame · 4:5</span>
+              <span class="faint" style="font-size:12px">Preview frame · 3:4</span>
               <button type="button" class="nd-replace" id="btnReplaceDesignImage">Upload image</button>
             </div>
             <div id="designImageModeOptions" class="design-image-mode hidden" role="radiogroup" aria-label="How the design image is shown">
@@ -1226,7 +1226,7 @@
               </label>
               <label>
                 <input type="radio" name="design_display_mode_choice" value="crop">
-                <span><b>Crop to fill</b><small>Choose the area shown in the 4:5 frame.</small></span>
+                <span><b>Crop to fill</b><small>Choose the area shown in the 3:4 frame.</small></span>
               </label>
               <button type="button" class="nd-replace hidden" id="btnAdjustDesignCrop">Adjust crop</button>
             </div>
@@ -1446,7 +1446,7 @@
     </div>
   </div>
 
-  <!-- Crop design image (4:5 → 1080×1350) -->
+  <!-- Crop design image (3:4 → 1080×1440) -->
   <div id="designCropModal" class="crop-modal-backdrop" aria-hidden="true">
     <div class="crop-modal-inner">
       <div class="mh">
@@ -1588,8 +1588,8 @@
       var currentDesignOriginalUrl = '';
       var savedImageDisplayMode = 'whole';
       var CROP_OUT_W = 1080;
-      var CROP_OUT_H = 1350;
-      var CROP_RATIO = 4 / 5;
+      var CROP_OUT_H = 1440;
+      var CROP_RATIO = 3 / 4;
       var MAX_FILE_BYTES = 10 * 1024 * 1024;
 
       // Pricing type cards + dynamic size-range rows
@@ -2604,7 +2604,7 @@
           var image = new Image();
           image.onload = function () {
             if (pendingOriginalImageFile !== file) return;
-            var scale = Math.min(1, 1350 / Math.max(image.naturalWidth, image.naturalHeight));
+            var scale = Math.min(1, 1440 / Math.max(image.naturalWidth, image.naturalHeight));
             var canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
             canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));

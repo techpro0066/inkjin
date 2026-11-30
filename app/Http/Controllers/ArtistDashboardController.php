@@ -23,6 +23,7 @@ use App\Services\PaymentLinkCheckoutService;
 use App\Services\PublicBookingEmailVerificationService;
 use App\Support\ArtistPolicyCopy;
 use App\Support\MoneyCurrency;
+use App\Support\PageLook;
 use App\Support\PaymentMethods;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -78,8 +79,9 @@ class ArtistDashboardController extends Controller
         $hasTaglineAndBio = $userDetail
             && trim((string) ($userDetail->personal_page_tagline ?? '')) !== ''
             && trim((string) ($userDetail->personal_page_description ?? '')) !== '';
-        $hasBanner = $userDetail
-            && trim((string) ($userDetail->personal_page_background_image ?? '')) !== '';
+        $hasCustomizedAppearance = $userDetail
+            ? PageLook::hasCustomizedAppearance($userDetail)
+            : false;
 
         return view('artist.dashboard', [
             'needsWeeklyAvailabilitySetup' => $needsWeeklyAvailabilitySetup,
@@ -100,7 +102,7 @@ class ArtistDashboardController extends Controller
                 'flash' => $hasFlashDesign,
                 'tagline_bio' => (bool) $hasTaglineAndBio,
                 'faq' => $hasFaq,
-                'banner' => (bool) $hasBanner,
+                'banner' => $hasCustomizedAppearance,
                 'instagram_bio' => (bool) ($userDetail?->instagram_bio_added_at),
             ],
         ]);
