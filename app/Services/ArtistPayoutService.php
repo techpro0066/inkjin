@@ -96,11 +96,20 @@ class ArtistPayoutService
         $booking->loadMissing(['artist.userDetail.studio', 'artistPayout', 'balanceCollections']);
 
         if (! $this->isBookingPayoutEligible($booking)) {
+            $this->logPayoutSkip($booking, 'not_eligible', [
+                'payment_status' => $booking->payment_status,
+                'status' => $booking->status,
+                'passed_cancellation_window' => $this->hasPassedCancellationDeadline($booking),
+                'refunded' => $this->isBookingRefundedForPayout($booking),
+            ]);
+
             return false;
         }
 
         $userDetail = $booking->artist?->userDetail;
         if (! $userDetail) {
+            $this->logPayoutSkip($booking, 'missing_artist_user_detail');
+
             return false;
         }
 
@@ -108,11 +117,17 @@ class ArtistPayoutService
         $this->reopenPayoutIfNewPlatformFunds($booking, $userDetail);
 
         if ($booking->pay_artist) {
+            $this->logPayoutSkip($booking, 'already_paid_out');
+
             return false;
         }
 
         // Nothing left for artist or studio (e.g. fee consumed the pot) — settle without a transfer.
         if ($this->markSettledIfNothingOwed($booking, $userDetail)) {
+            $this->logPayoutSuccess($booking, 'settled_nothing_owed', [
+                'artist_user_id' => $booking->artist_user_id,
+            ]);
+
             return true;
         }
 
@@ -120,32 +135,116 @@ class ArtistPayoutService
 
         // Scheduler / auto: always release studio share; hold artist share when mode is manual.
         if (! $allowManualRequest && $manual) {
-            return $this->processStudioAutoPayout($booking, $userDetail);
+            $ok = $this->processStudioAutoPayout($booking, $userDetail);
+            if ($ok) {
+                $this->logPayoutSuccess($booking, 'studio_auto_while_artist_manual', [
+                    'artist_user_id' => $booking->artist_user_id,
+                    'studio_remaining' => $this->remainingStudioPayoutAmount($booking, $userDetail),
+                ]);
+            } else {
+                $this->logPayoutSkip($booking, 'manual_mode_artist_held', [
+                    'artist_user_id' => $booking->artist_user_id,
+                    'studio_remaining' => $this->remainingStudioPayoutAmount($booking, $userDetail),
+                    'studio_ready' => $this->isStudioSharePayoutReady($userDetail, $booking),
+                ]);
+            }
+
+            return $ok;
         }
 
         if (! $this->isArtistPaymentReady($userDetail, $booking)) {
+            $this->logPayoutSkip($booking, 'artist_payment_not_ready', [
+                'artist_user_id' => $booking->artist_user_id,
+                'payment_type' => $this->resolvePayoutPaymentType($booking, $userDetail),
+                'artist_percent' => $this->resolvePayoutArtistPercent($booking, $userDetail),
+                'stripe_needs_requirement' => $this->artistStripeNeedsRequirement($userDetail),
+                'stripe_account_id' => $this->artistStripeAccountId($userDetail),
+            ]);
+
             return false;
         }
 
         $amount = $this->remainingPayoutAmount($booking, $userDetail);
         if ($amount > 0) {
-            return $this->transferBookingPayout($booking, $userDetail, $amount, $allowManualRequest);
+            $ok = $this->transferBookingPayout($booking, $userDetail, $amount, $allowManualRequest);
+            if ($ok) {
+                $this->logPayoutSuccess($booking, 'artist_transfer', [
+                    'artist_user_id' => $booking->artist_user_id,
+                    'amount' => $amount,
+                    'currency' => MoneyCurrency::code($booking->currency ?: $userDetail->currency),
+                    'manual_request' => $allowManualRequest,
+                ]);
+            } else {
+                $this->logPayoutSkip($booking, 'artist_transfer_returned_false', [
+                    'artist_user_id' => $booking->artist_user_id,
+                    'amount' => $amount,
+                    'currency' => MoneyCurrency::code($booking->currency ?: $userDetail->currency),
+                    'manual_request' => $allowManualRequest,
+                ]);
+            }
+
+            return $ok;
         }
 
         // Studio-only remainder (artist already paid, or 0% artist).
         $studioRemaining = $this->remainingStudioPayoutAmount($booking, $userDetail);
         if ($studioRemaining > 0) {
-            return $this->transferBookingPayout(
+            $ok = $this->transferBookingPayout(
                 $booking,
                 $userDetail,
                 0.0,
                 $allowManualRequest,
                 studioOnly: true,
             );
+            if ($ok) {
+                $this->logPayoutSuccess($booking, 'studio_only_transfer', [
+                    'artist_user_id' => $booking->artist_user_id,
+                    'studio_amount' => $studioRemaining,
+                    'currency' => MoneyCurrency::code($booking->currency ?: $userDetail->currency),
+                ]);
+            } else {
+                $this->logPayoutSkip($booking, 'studio_only_transfer_returned_false', [
+                    'artist_user_id' => $booking->artist_user_id,
+                    'studio_amount' => $studioRemaining,
+                    'currency' => MoneyCurrency::code($booking->currency ?: $userDetail->currency),
+                ]);
+            }
+
+            return $ok;
         }
 
-            return false;
-        }
+        $this->logPayoutSkip($booking, 'nothing_remaining_to_pay', [
+            'artist_user_id' => $booking->artist_user_id,
+            'artist_remaining' => $amount,
+            'studio_remaining' => $studioRemaining,
+        ]);
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function logPayoutSkip(Booking $booking, string $reason, array $context = []): void
+    {
+        Log::info('Artist payout skipped', [
+            'booking_id' => $booking->id,
+            'reason' => $reason,
+            ...$context,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function logPayoutSuccess(Booking $booking, string $outcome, array $context = []): void
+    {
+        Log::info('Artist payout succeeded', [
+            'booking_id' => $booking->id,
+            'outcome' => $outcome,
+            ...$context,
+        ]);
+    }
 
     /**
      * Auto-release the studio share even when the artist is on manual payout mode.
@@ -703,12 +802,23 @@ class ArtistPayoutService
             if ($artistSlice >= 0.01) {
                 $artistAccountId = $this->resolveArtistConnectedAccountId($userDetail, $bookingCurrency);
                 if (! $artistAccountId) {
+                    $this->logPayoutSkip($locked, 'no_artist_connect_account_for_currency', [
+                        'artist_user_id' => $locked->artist_user_id,
+                        'booking_currency' => $bookingCurrency,
+                        'artist_slice' => $artistSlice,
+                    ]);
+
                     return false;
                 }
             }
             if ($studioSlice >= 0.01) {
                 $studioAccountId = $this->resolveStudioConnectedAccountId($userDetail);
                 if (! $studioAccountId) {
+                    $this->logPayoutSkip($locked, 'no_studio_connect_account', [
+                        'artist_user_id' => $locked->artist_user_id,
+                        'studio_slice' => $studioSlice,
+                    ]);
+
                     return false;
                 }
             }
