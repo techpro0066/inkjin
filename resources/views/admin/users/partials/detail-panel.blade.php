@@ -67,7 +67,7 @@
       </div>
     </div>
 
-    @if($user['role'] === 'artist' && !empty($user['onboarding_progress']))
+    @if(in_array($user['role'], ['artist', 'studio'], true) && !empty($user['onboarding_progress']))
       @include('admin.users.partials.onboarding-progress', ['user' => $user])
     @endif
 

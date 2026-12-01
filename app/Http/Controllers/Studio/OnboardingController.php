@@ -10,6 +10,7 @@ use App\Rules\UniquePublicUsername;
 use App\Services\StudioArtistInviteService;
 use App\Services\StripeConnectService;
 use App\Support\StripeConnectCountries;
+use App\Support\StudioOnboardingProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -1023,86 +1024,6 @@ class OnboardingController extends Controller
      */
     public static function nextIncompleteStepKey($user, ?Studio $studio): string
     {
-        if (! self::isProfileStepComplete($studio)) {
-            return 'studio.onboarding.profile';
-        }
-        if (! self::isOwnerStepComplete($user, $studio)) {
-            return 'studio.onboarding.owner';
-        }
-        if (! self::isLocationStepComplete($studio)) {
-            return 'studio.onboarding.location';
-        }
-        if (! self::isTermsStepComplete($studio)) {
-            return 'studio.onboarding.terms';
-        }
-        if (! self::isPayoutsStepComplete($studio)) {
-            return 'studio.onboarding.payouts';
-        }
-
-        return 'studio.onboarding.artists';
-    }
-
-    private static function isProfileStepComplete(?Studio $studio): bool
-    {
-        if (! $studio) {
-            return false;
-        }
-
-        return trim((string) ($studio->name ?? '')) !== ''
-            && trim((string) ($studio->username ?? '')) !== ''
-            && trim((string) ($studio->business_phone ?? '')) !== ''
-            && trim((string) ($studio->logo_url ?? '')) !== '';
-    }
-
-    private static function isOwnerStepComplete($user, ?Studio $studio): bool
-    {
-        if (! $user || ! $studio) {
-            return false;
-        }
-
-        $first = trim((string) ($user->first_name ?? ''));
-        $last = trim((string) ($user->last_name ?? ''));
-        $phone = trim((string) ($user->phone_number ?? ''));
-
-        return $first !== ''
-            && strcasecmp($first, 'Studio') !== 0
-            && $last !== ''
-            && $phone !== ''
-            && $studio->owner_is_artist !== null
-            && trim((string) ($studio->image_url ?? '')) !== '';
-    }
-
-    private static function isLocationStepComplete(?Studio $studio): bool
-    {
-        if (! $studio) {
-            return false;
-        }
-
-        return trim((string) ($studio->studio_type ?? '')) !== ''
-            && trim((string) ($studio->street_name ?? '')) !== ''
-            && trim((string) ($studio->city ?? '')) !== ''
-            && trim((string) ($studio->country ?? '')) !== '';
-    }
-
-    private static function isTermsStepComplete(?Studio $studio): bool
-    {
-        if (! $studio) {
-            return false;
-        }
-
-        // Both stay null until the terms step is saved.
-        return $studio->offers_revenue_split !== null
-            || $studio->offers_workstation_rent !== null;
-    }
-
-    private static function isPayoutsStepComplete(?Studio $studio): bool
-    {
-        if (! $studio) {
-            return false;
-        }
-
-        // Currency + business type are only set on the payouts step.
-        return trim((string) ($studio->currency ?? '')) !== ''
-            && trim((string) ($studio->business_type ?? '')) !== '';
+        return StudioOnboardingProgress::nextIncompleteStepKey($user, $studio);
     }
 }

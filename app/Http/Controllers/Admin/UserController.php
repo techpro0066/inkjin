@@ -11,6 +11,7 @@ use App\Models\UserStudio;
 use App\Services\AdminUserDeletionService;
 use App\Support\AdminListPagination;
 use App\Support\OnboardingProgress;
+use App\Support\StudioOnboardingProgress;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -643,9 +644,14 @@ class UserController extends Controller
         $location = $locationParts !== [] ? implode(', ', $locationParts) : '—';
 
         $status = $this->resolveUserStatus($user);
-        $onboardingProgress = ($isArtist && $user->on_boarding !== 'yes')
-            ? OnboardingProgress::for($detail)
-            : null;
+        $onboardingProgress = null;
+        if ($user->on_boarding !== 'yes') {
+            if ($isArtist) {
+                $onboardingProgress = OnboardingProgress::for($detail);
+            } elseif ($isStudio) {
+                $onboardingProgress = StudioOnboardingProgress::for($user, $ownedStudio);
+            }
+        }
 
         return [
             'id' => $user->id,
