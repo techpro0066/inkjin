@@ -18,6 +18,9 @@
   @endphp
   <meta name="description" content="{{ $metaDescription }}">
   <link rel="icon" href="{{ asset('design/images/icons/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
   @php
     $sizeUnit = $userDetail->size_unit ?? '';
     $lookState = \App\Support\PageLook::stateFromUserDetail($userDetail);

@@ -16,7 +16,7 @@ html{margin:0;padding:0;min-height:100%;background:var(--bg)}
 body{margin:0!important;padding:0!important;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-family:'PJS',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 a{color:inherit;text-decoration:none}
-.ms{font-family:'MS';font-weight:normal;font-style:normal;font-size:20px;line-height:1;display:inline-block;letter-spacing:normal;text-transform:none;white-space:nowrap;-webkit-font-feature-settings:'liga';font-feature-settings:'liga'}
+.ms{font-family:'Material Symbols Outlined','MS';font-weight:normal;font-style:normal;font-size:20px;line-height:1;display:inline-block;letter-spacing:normal;text-transform:none;white-space:nowrap;-webkit-font-feature-settings:'liga';font-feature-settings:'liga'}
 /* width:100% required: body is a column flex (sticky footer); auto side margins would otherwise shrink-wrap & center children */
 .wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 24px;box-sizing:border-box}
 /* Same element as .wrap on public pages — do not set max-width:100% or it beats .wrap's 1120px */
