@@ -103,8 +103,7 @@ class PortfolioController extends Controller
     {
         $portfolios = Auth::user()
             ->portfolios()
-            ->orderBy('sort_order')
-            ->orderBy('id')
+            ->instagramFirst()
             ->get();
         $styles = $this->styles();
         $placements = $this->placements();

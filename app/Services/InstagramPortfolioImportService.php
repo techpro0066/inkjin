@@ -340,11 +340,9 @@ class InstagramPortfolioImportService
             $toImport[] = $candidate;
         }
 
-        // Fetch is newest-first; import oldest → newest among this batch.
-        $toImport = array_values(array_reverse($toImport));
-
+        // Process oldest first so the newest posts receive the highest sort_order.
         return [
-            'to_import' => $toImport,
+            'to_import' => array_values(array_reverse($toImport)),
             'skipped' => $skipped,
         ];
     }
@@ -630,7 +628,8 @@ class InstagramPortfolioImportService
             }
             $toImport[] = $candidate;
         }
-        $toImport = array_values(array_reverse($toImport));
+        // Fetch is newest-first; keep that order so new items get lower sort_order first.
+        $toImport = array_values($toImport);
 
         if ($toImport === []) {
             return [

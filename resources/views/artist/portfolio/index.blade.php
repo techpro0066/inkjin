@@ -1596,8 +1596,7 @@
         if (!html) return;
         var $grid = $('#portfolioGrid');
         $('#portfolioEmptyState').remove();
-        // Append so oldest→newest import lands with oldest higher / newest lower when sort_order increases.
-        $grid.append(html);
+        $grid.prepend(html);
         if (editor && editor.id) {
           window.PORTFOLIO_EDITOR_DATA = window.PORTFOLIO_EDITOR_DATA || {};
           window.PORTFOLIO_EDITOR_DATA[String(editor.id)] = {

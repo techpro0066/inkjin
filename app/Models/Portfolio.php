@@ -68,6 +68,17 @@ class Portfolio extends Model
             ->where($this->getTable().'.is_deleted', true);
     }
 
+    public function scopeInstagramFirst(Builder $query): Builder
+    {
+        $table = $this->getTable();
+
+        return $query
+            ->orderByRaw("CASE WHEN {$table}.instagram_media_id IS NULL THEN 1 ELSE 0 END")
+            ->orderByRaw("CASE WHEN {$table}.instagram_media_id IS NULL THEN NULL ELSE {$table}.sort_order END DESC")
+            ->orderByRaw("CASE WHEN {$table}.instagram_media_id IS NOT NULL THEN NULL ELSE {$table}.sort_order END ASC")
+            ->orderBy($table.'.id');
+    }
+
     /**
      * Custom requests that referenced this portfolio piece.
      */
