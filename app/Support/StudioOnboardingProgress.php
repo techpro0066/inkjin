@@ -36,7 +36,7 @@ class StudioOnboardingProgress
             1 => self::isProfileStepComplete($studio),
             2 => self::isOwnerStepComplete($user, $studio),
             3 => self::isLocationStepComplete($studio),
-            4 => self::isTermsStepComplete($studio),
+            4 => self::isTermsStepComplete($user),
             5 => self::isPayoutsStepComplete($studio),
             6 => $user?->on_boarding === 'yes',
         ];
@@ -127,14 +127,72 @@ class StudioOnboardingProgress
             && trim((string) ($studio->country ?? '')) !== '';
     }
 
-    private static function isTermsStepComplete(?Studio $studio): bool
+    /**
+     * Terms is complete only after an explicit save (completed_steps includes 4),
+     * or when progress already points at step 4+.
+     * Do not infer from offers_* — those default to true on studio create.
+     */
+    private static function isTermsStepComplete(?User $user): bool
     {
-        if (! $studio) {
+        $detail = $user?->userDetail;
+        if (! $detail) {
             return false;
         }
 
-        return $studio->offers_revenue_split !== null
-            || $studio->offers_workstation_rent !== null;
+        $currentStep = (int) ($detail->current_step ?? 0);
+        if ($currentStep >= 4) {
+            return true;
+        }
+
+        return in_array(4, self::normalizeCompletedSteps($detail->completed_steps ?? []), true);
+    }
+
+    /**
+     * Persist Terms completion on the studio owner's user_details row.
+     */
+    public static function markTermsStepComplete(User $user): void
+    {
+        $detail = $user->userDetail;
+        if (! $detail) {
+            $detail = $user->userDetail()->create(['user_id' => $user->id]);
+            $user->setRelation('userDetail', $detail);
+        }
+
+        $completed = self::normalizeCompletedSteps($detail->completed_steps ?? []);
+        if (! in_array(4, $completed, true)) {
+            $completed[] = 4;
+            sort($completed);
+        }
+
+        $currentStep = max(5, (int) ($detail->current_step ?? 0));
+
+        $detail->forceFill([
+            'completed_steps' => array_values($completed),
+            'current_step' => $currentStep,
+        ])->save();
+    }
+
+    /**
+     * @param  mixed  $completedSteps
+     * @return list<int>
+     */
+    private static function normalizeCompletedSteps($completedSteps): array
+    {
+        if (! is_array($completedSteps)) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($completedSteps as $step) {
+            $step = (int) $step;
+            if ($step >= 1 && $step <= self::TOTAL_STEPS) {
+                $normalized[] = $step;
+            }
+        }
+
+        sort($normalized);
+
+        return array_values(array_unique($normalized));
     }
 
     private static function isPayoutsStepComplete(?Studio $studio): bool

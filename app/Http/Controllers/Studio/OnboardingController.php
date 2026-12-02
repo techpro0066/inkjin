@@ -510,6 +510,10 @@ class OnboardingController extends Controller
 
         $studio->save();
 
+        if ($user) {
+            StudioOnboardingProgress::markTermsStepComplete($user);
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
