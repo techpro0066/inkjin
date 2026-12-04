@@ -181,8 +181,7 @@ class BookingsController extends Controller
                     $inner->where('id', 'like', '%'.$q.'%')
                         ->orWhereHas('user', function ($u) use ($q) {
                             $u->where('first_name', 'like', '%'.$q.'%')
-                                ->orWhere('last_name', 'like', '%'.$q.'%')
-                                ->orWhere('email', 'like', '%'.$q.'%');
+                                ->orWhere('last_name', 'like', '%'.$q.'%');
                         });
                 });
             }
@@ -808,7 +807,7 @@ class BookingsController extends Controller
         $client = $booking->user;
         $clientName = trim(($client?->first_name ?? '').' '.($client?->last_name ?? ''));
         if ($clientName === '') {
-            $clientName = (string) ($client?->email ?? 'Client');
+            $clientName = 'Client';
         }
         $shortClient = $this->shortName($clientName);
 
@@ -1216,7 +1215,7 @@ class BookingsController extends Controller
         if ($clientName === '') {
             $u = $req->user;
             $clientName = trim(($u?->first_name ?? '').' '.($u?->last_name ?? ''))
-                ?: (string) ($req->client_email ?? 'Client');
+                ?: 'Client';
         }
 
         $answers = is_array($req->questions_answers) ? $req->questions_answers : [];
@@ -1304,7 +1303,7 @@ class BookingsController extends Controller
         return [
             'id' => $req->id,
             'client' => $clientName,
-            'email' => (string) ($req->client_email ?? $req->user?->email ?? ''),
+            'email' => '',
             'phone' => (string) ($req->client_phone ?? ''),
             'notes' => (string) ($req->anything_else_notes ?? ''),
             'artist_name' => $artistName ?: '',
@@ -1637,7 +1636,7 @@ class BookingsController extends Controller
         $client = $booking->user;
         $clientName = trim(($client?->first_name ?? '').' '.($client?->last_name ?? ''));
         if ($clientName === '') {
-            $clientName = (string) ($client?->email ?? 'Client');
+            $clientName = 'Client';
         }
         $shortClient = $this->shortName($clientName);
 

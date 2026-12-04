@@ -136,18 +136,18 @@ class ArtistClientService
                     // open details in the Waitlist UI instead.
                     $requestUrl = null;
                     $requestPreview = $customRequest->toArtistPanelArray();
-                    $requestPreview['clientEmail'] = (string) ($entry->email ?? '');
+                    $requestPreview['clientEmail'] = '';
                     $requestPreview['clientName'] = (string) ($entry->name ?: ($requestPreview['clientName'] ?? 'Client'));
                 } else {
                     $requestKind = 'name_email';
-                    $requestLabel = 'Name and email only';
+                    $requestLabel = 'Name only';
                     $requestUrl = null;
                 }
 
                 return [
                     'id' => $entry->id,
                     'name' => $entry->name,
-                    'email' => $entry->email,
+                    'email' => '',
                     'initials' => $this->initials($entry->name),
                     'status' => $isSent
                         ? ('Notified '.($notifiedAt?->format('M j, Y') ?? ''))
@@ -211,7 +211,7 @@ class ArtistClientService
                 return [
                     'id' => $entry->id,
                     'name' => $entry->name,
-                    'email' => $entry->email,
+                    'email' => '',
                     'initials' => $this->initials($entry->name),
                     'status' => $isSent
                         ? ('Notified '.($notifiedAt?->format('M j, Y') ?? ''))
@@ -338,7 +338,7 @@ class ArtistClientService
             'id' => $userId,
             'name' => $name !== '' ? $name : 'Unknown client',
             'initials' => $this->initials($name),
-            'email' => (string) ($user?->email ?? '—'),
+            'email' => '',
             'phone' => $phone,
             'instagram' => $instagram,
             'found_via' => $foundVia !== '' ? $foundVia : 'Not recorded',

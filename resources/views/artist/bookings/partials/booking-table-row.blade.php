@@ -74,7 +74,7 @@
   $bookingRef = $booking->referenceLabel();
   $dateLong = $booking->booking_date?->format('l, F j, Y') ?? '—';
   $dateShort = $booking->booking_date?->format('M j, Y') ?? '—';
-  $clientEmail = (string) ($booking->user?->email ?? '');
+  $clientEmail = '';
   $clientPhone = trim((string) ($booking->user?->phone_number ?? ''));
   if ($clientPhone === '') {
       $clientPhone = trim((string) ($booking->user?->userDetail?->mobile_number ?? ''));

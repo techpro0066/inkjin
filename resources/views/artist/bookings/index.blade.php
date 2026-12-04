@@ -832,7 +832,6 @@
         <div class="abdm-grid2">
           <div>
             <div class="abdm-kv"><span>Client</span><span id="abdmClientName">—</span></div>
-            <div class="abdm-kv" id="abdmClientEmailRow"><span>Email</span><span id="abdmClientEmail">—</span></div>
             <div class="abdm-kv" id="abdmClientPhoneRow"><span>Mobile</span><span id="abdmClientPhone">—</span></div>
             <div class="abdm-kv"><span>Service</span><span id="abdmService">—</span></div>
             <div class="abdm-kv"><span>Deposit</span><span id="abdmDeposit">—</span></div>

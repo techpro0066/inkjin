@@ -284,7 +284,7 @@
       <div class="cl-search">
         <label class="in" for="searchInput">
           <span class="ms">search</span>
-          <input type="search" id="searchInput" placeholder="Search by name, email or phone" autocomplete="off" aria-label="Search clients">
+          <input type="search" id="searchInput" placeholder="Search by name or phone" autocomplete="off" aria-label="Search clients">
         </label>
       </div>
       <div class="cl-sel">
@@ -310,7 +310,6 @@
         <thead>
           <tr>
             <th>CLIENT</th>
-            <th>EMAIL</th>
             <th>PHONE</th>
             <th>BOOKINGS</th>
             <th>TOTAL SPENT</th>
@@ -346,7 +345,7 @@
           @if ($wlIsRequest)
             Clients fill in your custom request form to join. You see their request here, and it moves to Bookings &gt; Requests when you notify them.
           @else
-            Clients only give their name and email to join. You can ask for details after you notify them.
+            Clients only give their name to join. You can ask for details after you notify them.
           @endif
         </div>
         <a href="{{ route('artist.forms.index') }}" id="wlFormLink" class="wlmv" @if (! $wlIsRequest) hidden @endif>Edit form in Client Flow<span class="ms" style="font-size:15px">arrow_forward</span></a>
@@ -362,7 +361,7 @@
       </div>
       <div class="card pad wl-search-card">
         <span class="fl">Search</span>
-        <input class="in" type="search" id="waitlistSearchInput" placeholder="Search by name or email..." autocomplete="off" aria-label="Search waitlist" style="width:100%">
+        <input class="in" type="search" id="waitlistSearchInput" placeholder="Search by name..." autocomplete="off" aria-label="Search waitlist" style="width:100%">
       </div>
 
       <div class="card" id="waitlistTableCard" style="overflow:hidden">
@@ -371,7 +370,6 @@
             <tr>
               <th class="wlc"><input type="checkbox" id="waitlistSelectAll" aria-label="Select all"></th>
               <th>NAME</th>
-              <th>EMAIL</th>
               <th>JOINED</th>
               <th>REQUEST</th>
               <th>STATUS</th>
@@ -423,7 +421,7 @@
       </div>
       <div class="card pad wl-search-card">
         <span class="fl">Search</span>
-        <input class="in" type="search" id="guestWaitlistSearchInput" placeholder="Search by name, email or city..." autocomplete="off" aria-label="Search guest waitlist" style="width:100%">
+        <input class="in" type="search" id="guestWaitlistSearchInput" placeholder="Search by name or city..." autocomplete="off" aria-label="Search guest waitlist" style="width:100%">
       </div>
 
       <div class="card" id="guestWaitlistTableCard" style="overflow:hidden">
@@ -431,7 +429,6 @@
           <thead>
             <tr>
               <th>NAME</th>
-              <th>EMAIL</th>
               <th>CITY</th>
               <th>STATUS</th>
               <th></th>
@@ -494,11 +491,6 @@
 
           <div class="cl-card cl-contact">
             <h4>Contact</h4>
-            <div class="item">
-              <span class="ms">mail</span>
-              <span class="val" id="cl-m-email">—</span>
-              <button type="button" class="cl-copy" id="cl-m-copy-email" title="Copy email"><span class="ms">content_copy</span></button>
-            </div>
             <div class="item">
               <span class="ms">phone</span>
               <span class="val" id="cl-m-phone">—</span>
@@ -598,5 +590,5 @@
 </script>
 <script src="{{ asset('js/question-answer-display.js') }}"></script>
 <script src="{{ asset('js/waitlist-notify.js') }}?v=6"></script>
-<script src="{{ asset('js/artist-clients.js') }}?v=21"></script>
+<script src="{{ asset('js/artist-clients.js') }}?v=22"></script>
 @endsection

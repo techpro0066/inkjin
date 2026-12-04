@@ -320,7 +320,7 @@ class RequestsController extends Controller
         if ($clientName === '') {
             $u = $request->user;
             $clientName = trim(($u?->first_name ?? '').' '.($u?->last_name ?? ''))
-                ?: (string) ($request->client_email ?? 'Client');
+                ?: 'Client';
         }
         $parts = preg_split('/\s+/', $clientName) ?: [];
         $initials = strtoupper(mb_substr($parts[0] ?? 'C', 0, 1).mb_substr($parts[1] ?? ($parts[0] ?? 'L'), 0, 1));
@@ -389,7 +389,7 @@ class RequestsController extends Controller
         if ($clientName === '') {
             $u = $request->user;
             $clientName = trim(($u?->first_name ?? '').' '.($u?->last_name ?? ''))
-                ?: (string) ($request->client_email ?? 'Client');
+                ?: 'Client';
         }
         $parts = preg_split('/\s+/', $clientName) ?: [];
         $initials = strtoupper(mb_substr($parts[0] ?? 'C', 0, 1).mb_substr($parts[1] ?? ($parts[0] ?? 'L'), 0, 1));
@@ -452,7 +452,7 @@ class RequestsController extends Controller
             'statusBadgeClass' => 'bg-amber-100 text-amber-800',
             'clientName' => $clientName,
             'clientInitials' => $initials,
-            'clientEmail' => (string) ($request->client_email ?? ''),
+            'clientEmail' => '',
             'clientPhone' => (string) ($request->client_phone ?? ''),
             'clientSearch' => strtolower($clientName),
             'submittedAt' => $request->created_at?->format('M j, Y') ?? '—',

@@ -275,7 +275,6 @@
 
     var html = '';
     html += '<div class="detail-row"><span class="muted">Status</span><b>' + esc(data.status_label || '—') + '</b></div>';
-    html += '<div class="detail-row"><span class="muted">Email</span><b>' + esc(data.email || '—') + '</b></div>';
     html += '<div class="detail-row"><span class="muted">Phone</span><b>' + esc(data.phone || '—') + '</b></div>';
     html += '<div class="detail-row"><span class="muted">Artist</span><b>' + esc(data.artist_name || 'Not assigned') + '</b></div>';
     if (data.client_artist_choice) {
