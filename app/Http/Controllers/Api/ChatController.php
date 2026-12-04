@@ -233,15 +233,16 @@ class ChatController extends Controller
             BookingRequest::query()
                 ->where('user_id', $clientId)
                 ->where('artist_id', $artistId)
-                ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
+                ->where('status', 'confirmed')
                 ->get()
                 ->each(fn (BookingRequest $req) => $this->streamChat->ensureChannelForBookingRequest($req));
 
             CustomRequest::query()
                 ->where('user_id', $clientId)
                 ->where('artist_id', $artistId)
-                ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
+                ->where('status', 'confirmed')
                 ->get()
+                ->filter(fn (CustomRequest $req) => $req->isOpenForChat())
                 ->each(fn (CustomRequest $req) => $this->streamChat->ensureChannelForCustomRequest($req));
         }
 
@@ -269,13 +270,14 @@ class ChatController extends Controller
         return BookingRequest::query()
             ->where('user_id', $clientId)
             ->where('artist_id', $artistId)
-            ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
+            ->where('status', 'confirmed')
             ->exists()
             || CustomRequest::query()
                 ->where('user_id', $clientId)
                 ->where('artist_id', $artistId)
-                ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
-                ->exists();
+                ->where('status', 'confirmed')
+                ->get()
+                ->contains(fn (CustomRequest $req) => $req->isOpenForChat());
     }
 
     private function ensureStudioPairResponse(int $studioUserId, int $artistId, User $viewer, Request $request): JsonResponse

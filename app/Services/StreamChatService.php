@@ -46,24 +46,26 @@ class StreamChatService
             return Booking::query()->open()->where('artist_user_id', $user->id)->exists()
                 || BookingRequest::query()
                     ->where('artist_id', $user->id)
-                    ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
+                    ->where('status', 'confirmed')
                     ->exists()
                 || CustomRequest::query()
                     ->where('artist_id', $user->id)
-                    ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
-                    ->exists();
+                    ->where('status', 'confirmed')
+                    ->get()
+                    ->contains(fn (CustomRequest $req) => $req->isOpenForChat());
         }
 
         if ($user->role === 'user') {
             return Booking::query()->open()->where('user_id', $user->id)->exists()
                 || BookingRequest::query()
                     ->where('user_id', $user->id)
-                    ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
+                    ->where('status', 'confirmed')
                     ->exists()
                 || CustomRequest::query()
                     ->where('user_id', $user->id)
-                    ->whereNotIn('status', ['cancelled', 'moved_to_booking'])
-                    ->exists();
+                    ->where('status', 'confirmed')
+                    ->get()
+                    ->contains(fn (CustomRequest $req) => $req->isOpenForChat());
         }
 
         if ($user->role === 'studio') {
@@ -427,8 +429,8 @@ class StreamChatService
         }
 
         $bookingQuery = Booking::query()->open();
-        $bookingRequestQuery = BookingRequest::query()->whereNotIn('status', ['cancelled', 'moved_to_booking']);
-        $customRequestQuery = CustomRequest::query()->whereNotIn('status', ['cancelled', 'moved_to_booking']);
+        $bookingRequestQuery = BookingRequest::query()->where('status', 'confirmed');
+        $customRequestQuery = CustomRequest::query()->where('status', 'confirmed');
 
         if ($user->role === 'user') {
             $bookingQuery->where('user_id', $user->id);
@@ -449,7 +451,9 @@ class StreamChatService
         }
 
         foreach ($customRequestQuery->get() as $request) {
-            $this->ensureChannelForCustomRequest($request);
+            if ($request->isOpenForChat()) {
+                $this->ensureChannelForCustomRequest($request);
+            }
         }
 
         ChatChannel::query()

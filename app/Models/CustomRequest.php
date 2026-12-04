@@ -95,7 +95,8 @@ class CustomRequest extends Model
 
     public function isOpenForChat(): bool
     {
-        return ! in_array($this->status, ['cancelled', 'moved_to_booking'], true);
+        // Messaging unlocks only after the artist sends a quote.
+        return $this->status === 'confirmed' && $this->hasQuote();
     }
 
     public function canViewChat(): bool
@@ -108,7 +109,8 @@ class CustomRequest extends Model
             return $this->booking->canViewChat();
         }
 
-        return $this->status === 'cancelled' && $this->chatChannel()->exists();
+        return in_array($this->status, ['confirmed', 'cancelled'], true)
+            && $this->chatChannel()->exists();
     }
 
     public function chatLockedReason(): ?string
@@ -122,6 +124,7 @@ class CustomRequest extends Model
         }
 
         return match ($this->status) {
+            'pending' => 'Messaging opens after the artist sends a quote.',
             'cancelled' => 'This request was declined. You can read past messages but cannot send new ones.',
             'moved_to_booking' => 'This request is booked. Continue in the booking conversation.',
             default => 'This chat is read-only. You cannot send new messages for this request.',
