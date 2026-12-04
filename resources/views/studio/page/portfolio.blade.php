@@ -30,7 +30,7 @@
   #leaveguard .smf .btn{flex:1;justify-content:center;min-width:140px}
   .studio-page .spg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
   .studio-page .spf{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
-  .studio-page .spi{aspect-ratio:4/5;background:#F3F0F5 center/contain no-repeat}
+  .studio-page .spi{aspect-ratio:3/4;background:#F3F0F5 center/contain no-repeat}
   .studio-page .spc{padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;flex:1}
   .studio-page .spc b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .studio-page .in.sm{padding:6px 8px;font-size:12px;min-height:0;width:100%}
@@ -82,11 +82,11 @@
   #addWorkModal .aw-banner{border:1px solid #F3C9C9;background:#FDECEC;color:#C62828;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-bottom:14px}
   #addWorkModal .work-field-error{color:#C62828;font-size:12px;margin-top:6px}
   #addWorkModal .aw-img{border-radius:14px;overflow:hidden;position:relative;cursor:pointer}
-  #addWorkModal .aw-img.work-image-upload--empty{border:1.5px dashed var(--line);background:#FAF7FB;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center}
+  #addWorkModal .aw-img.work-image-upload--empty{border:1.5px dashed var(--line);background:#FAF7FB;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
   #addWorkModal .aw-img.work-image-upload--has-image{border:1px solid var(--line);max-width:300px}
   #addWorkModal .aw-img-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center}
   #addWorkModal .aw-img-empty .ms{font-size:36px;color:var(--faint)}
-  #addWorkModal .aw-img-frame{aspect-ratio:4/5;background:#EEE;position:relative;overflow:hidden;border-radius:14px}
+  #addWorkModal .aw-img-frame{aspect-ratio:3/4;background:#EEE;position:relative;overflow:hidden;border-radius:14px}
   #addWorkModal .aw-img-frame img{width:100%;height:100%;object-fit:cover;display:block}
   #addWorkModal .aw-ai-pill{position:absolute;left:10px;bottom:10px;background:#fff;color:#6A2BB8;z-index:2}
   #addWorkModal .aw-img-meta{justify-content:space-between;margin-top:10px}
@@ -294,7 +294,7 @@
       <div class="mh">
         <div>
           <h2>Crop image</h2>
-          <div class="muted" style="font-size:13px;margin-top:4px">Output <b style="color:var(--ink);font-weight:700">1080 × 1350 px</b> · ratio 4:5</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">Output <b style="color:var(--ink);font-weight:700">1080 × 1440 px</b> · ratio 3:4</div>
         </div>
         <button type="button" class="mx" id="btnCropClose" aria-label="Close cropper"><span class="ms">close</span></button>
       </div>
@@ -356,8 +356,8 @@
   var aiFilled = false;
   var workCropper = null;
   var CROP_OUT_W = 1080;
-  var CROP_OUT_H = 1350;
-  var CROP_RATIO = 4 / 5;
+  var CROP_OUT_H = 1440;
+  var CROP_RATIO = 3 / 4;
   var MAX_FILE_BYTES = 10 * 1024 * 1024;
   var cropModal = document.getElementById('workCropModal');
   var cropperImg = document.getElementById('workCropperImg');

@@ -536,12 +536,12 @@
     #addWorkModal .aw-banner{border:1px solid #F3C9C9;background:#FDECEC;color:#C62828;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-bottom:14px}
     #addWorkModal .work-field-error{color:#C62828;font-size:12px;margin-top:6px}
     #addWorkModal .aw-img{border-radius:14px;overflow:hidden;position:relative;cursor:pointer}
-    #addWorkModal .aw-img.work-image-upload--empty{border:1.5px dashed var(--line);background:#FAF7FB;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center}
+    #addWorkModal .aw-img.work-image-upload--empty{border:1.5px dashed var(--line);background:#FAF7FB;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
     #addWorkModal .aw-img.work-image-upload--has-image{border:1px solid var(--line);aspect-ratio:auto;width:100%;max-width:300px}
     #addWorkModal .aw-img-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center}
     #addWorkModal .aw-img-empty .ms{font-size:36px;color:var(--faint)}
     #addWorkModal .aw-img-empty b{font-size:14px}
-    #addWorkModal .aw-img-frame{aspect-ratio:4/5;background:#EEE;position:relative;overflow:hidden;border-radius:14px}
+    #addWorkModal .aw-img-frame{aspect-ratio:3/4;background:#EEE;position:relative;overflow:hidden;border-radius:14px}
     #addWorkModal .aw-img-frame img{width:100%;height:100%;object-fit:cover;display:block}
     #addWorkModal .aw-ai-pill{position:absolute;left:10px;bottom:10px;background:#fff;color:#6A2BB8;z-index:2}
     #addWorkModal .aw-ai-pill .ms{font-size:14px}
@@ -813,7 +813,7 @@
             </div>
           </div>
             <div class="row aw-img-meta">
-              <span class="faint" style="font-size:12px">1080 × 1350 · 4:5</span>
+              <span class="faint" style="font-size:12px">1080 × 1440 · 3:4</span>
               <button type="button" class="aw-replace" id="btnReplaceWorkImage">Upload image</button>
           </div>
           <input type="file" id="workImage" name="workImage" accept="image/*" class="hidden">
@@ -941,13 +941,13 @@
     </div>
   </div>
 
-  <!-- Crop image (4:5 → 1080×1350) -->
+  <!-- Crop image (3:4 → 1080×1440) -->
   <div id="workCropModal" class="crop-modal-backdrop" aria-hidden="true">
     <div class="crop-modal-inner">
       <div class="mh">
         <div>
           <h2>Crop image</h2>
-          <div class="muted" style="font-size:13px;margin-top:4px">Output <b style="color:var(--ink);font-weight:700">1080 × 1350 px</b> · ratio 4:5</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">Output <b style="color:var(--ink);font-weight:700">1080 × 1440 px</b> · ratio 3:4</div>
         </div>
         <button type="button" class="mx" id="btnCropClose" aria-label="Close cropper"><span class="ms">close</span></button>
       </div>
@@ -1098,8 +1098,8 @@
       var $workCropperImg = $('#workCropperImg');
       var workCropper = null;
       var CROP_OUT_W = 1080;
-      var CROP_OUT_H = 1350;
-      var CROP_RATIO = 4 / 5;
+      var CROP_OUT_H = 1440;
+      var CROP_RATIO = 3 / 4;
       var MAX_FILE_BYTES = 10 * 1024 * 1024;
 
       function destroyWorkCropper() {
@@ -1592,11 +1592,12 @@
         $('#instagramImportedCountLabel').text(label);
       }
 
-      function prependImportedCard(html, editor) {
+      function appendImportedCard(html, editor) {
         if (!html) return;
         var $grid = $('#portfolioGrid');
         $('#portfolioEmptyState').remove();
-        $grid.prepend(html);
+        // Import queue is newest→oldest; append so the grid stays newest-first.
+        $grid.append(html);
         if (editor && editor.id) {
           window.PORTFOLIO_EDITOR_DATA = window.PORTFOLIO_EDITOR_DATA || {};
           window.PORTFOLIO_EDITOR_DATA[String(editor.id)] = {
@@ -1659,7 +1660,7 @@
             );
 
             if (data && data.card_html) {
-              prependImportedCard(data.card_html, data.editor);
+              appendImportedCard(data.card_html, data.editor);
             }
             if (data && typeof data.imported_count !== 'undefined') {
               updateInstagramImportedCount(data.imported_count);

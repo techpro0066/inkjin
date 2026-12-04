@@ -94,16 +94,19 @@ class PortfolioController extends Controller
 
     private function nextSortOrder(int $userId): int
     {
-        return (int) Portfolio::query()
+        Portfolio::query()
             ->where('user_id', $userId)
-            ->max('sort_order') + 1;
+            ->increment('sort_order');
+
+        return 1;
     }
 
     public function index()
     {
         $portfolios = Auth::user()
             ->portfolios()
-            ->instagramFirst()
+            ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
         $styles = $this->styles();
         $placements = $this->placements();

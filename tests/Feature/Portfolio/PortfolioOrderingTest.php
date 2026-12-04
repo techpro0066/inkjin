@@ -39,24 +39,23 @@ class PortfolioOrderingTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_instagram_imports_are_first_newest_first_without_reordering_manual_work(): void
+    public function test_portfolio_orders_by_sort_order_so_recently_added_first(): void
     {
-        $manualFirst = $this->createPortfolio(1, 'Manual first', 2);
-        $instagramOlder = $this->createPortfolio(1, 'Instagram older', 9, 'older-media');
-        $manualSecond = $this->createPortfolio(1, 'Manual second', 5);
-        $instagramNewer = $this->createPortfolio(1, 'Instagram newer', 12, 'newer-media');
+        $olderManual = $this->createPortfolio(1, 'Older manual', 3);
+        $olderInstagram = $this->createPortfolio(1, 'Older Instagram', 2, 'older-media');
+        $newest = $this->createPortfolio(1, 'Newest piece', 1, 'newer-media');
 
         $orderedIds = Portfolio::query()
             ->where('user_id', 1)
-            ->instagramFirst()
+            ->orderBy('sort_order')
+            ->orderBy('id')
             ->pluck('id')
             ->all();
 
         $this->assertSame([
-            $instagramNewer->id,
-            $instagramOlder->id,
-            $manualFirst->id,
-            $manualSecond->id,
+            $newest->id,
+            $olderInstagram->id,
+            $olderManual->id,
         ], $orderedIds);
     }
 

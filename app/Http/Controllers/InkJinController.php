@@ -776,7 +776,8 @@ class InkJinController extends Controller
                 $artistPortfolios = $displayPortfolio
                     ? $user->portfolios()
                     ->where('is_active', true)
-                    ->instagramFirst()
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
                     ->get()
                     : collect();
 

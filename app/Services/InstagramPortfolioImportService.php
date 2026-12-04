@@ -40,7 +40,7 @@ class InstagramPortfolioImportService
             ];
         }
 
-        $candidates = $prepared['to_import'];
+        $candidates = $this->assignNewestFirstSortOrders($user, $prepared['to_import']);
         $skipped = (int) $prepared['skipped'];
 
         if ($candidates === []) {
@@ -64,7 +64,8 @@ class InstagramPortfolioImportService
                     (string) ($candidate['media_type'] ?? 'IMAGE'),
                     (string) $candidate['media_url'],
                     (string) ($candidate['caption'] ?? ''),
-                    $styles
+                    $styles,
+                    isset($candidate['sort_order']) ? (int) $candidate['sort_order'] : null
                 );
 
                 if ($portfolio) {
@@ -121,7 +122,7 @@ class InstagramPortfolioImportService
             ];
         }
 
-        $toImport = $prepared['to_import'];
+        $toImport = $this->assignNewestFirstSortOrders($user, $prepared['to_import']);
         $skipped = (int) $prepared['skipped'];
         $total = count($toImport);
 
@@ -229,7 +230,8 @@ class InstagramPortfolioImportService
                     (string) ($candidate['media_type'] ?? 'IMAGE'),
                     (string) $candidate['media_url'],
                     (string) ($candidate['caption'] ?? ''),
-                    $styles
+                    $styles,
+                    isset($candidate['sort_order']) ? (int) $candidate['sort_order'] : null
                 );
                 if ($portfolio) {
                     $imported++;
@@ -340,9 +342,8 @@ class InstagramPortfolioImportService
             $toImport[] = $candidate;
         }
 
-        // Process oldest first so the newest posts receive the highest sort_order.
         return [
-            'to_import' => array_values(array_reverse($toImport)),
+            'to_import' => $this->sortCandidatesNewestFirst($toImport),
             'skipped' => $skipped,
         ];
     }
@@ -407,13 +408,14 @@ class InstagramPortfolioImportService
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{id: string, media_type: string, media_url: string, caption?: string}|null
+     * @return array{id: string, media_type: string, media_url: string, caption?: string, timestamp?: string}|null
      */
     private function normalizeImageCandidate(array $item): ?array
     {
         $type = strtoupper((string) ($item['media_type'] ?? ''));
         $id = (string) ($item['id'] ?? '');
         $caption = isset($item['caption']) ? (string) $item['caption'] : '';
+        $timestamp = isset($item['timestamp']) ? (string) $item['timestamp'] : '';
 
         if ($type === 'IMAGE') {
             $url = (string) ($item['media_url'] ?? '');
@@ -421,12 +423,17 @@ class InstagramPortfolioImportService
                 return null;
             }
 
-            return [
+            $out = [
                 'id' => $id,
                 'media_type' => 'IMAGE',
                 'media_url' => $url,
                 'caption' => $caption,
             ];
+            if ($timestamp !== '') {
+                $out['timestamp'] = $timestamp;
+            }
+
+            return $out;
         }
 
         if ($type !== 'CAROUSEL_ALBUM') {
@@ -452,15 +459,65 @@ class InstagramPortfolioImportService
                 continue;
             }
 
-            return [
+            $out = [
                 'id' => $childId,
                 'media_type' => 'IMAGE',
                 'media_url' => $url,
                 'caption' => $caption,
             ];
+            if ($timestamp !== '') {
+                $out['timestamp'] = $timestamp;
+            }
+
+            return $out;
         }
 
         return null;
+    }
+
+    /**
+     * @param  list<array{id: string, media_type: string, media_url: string, caption?: string, timestamp?: string, sort_order?: int}>  $candidates
+     * @return list<array{id: string, media_type: string, media_url: string, caption?: string, timestamp?: string}>
+     */
+    private function sortCandidatesNewestFirst(array $candidates): array
+    {
+        usort($candidates, function (array $a, array $b): int {
+            $timeA = strtotime((string) ($a['timestamp'] ?? '')) ?: 0;
+            $timeB = strtotime((string) ($b['timestamp'] ?? '')) ?: 0;
+            if ($timeA !== $timeB) {
+                return $timeB <=> $timeA;
+            }
+
+            // Instagram media ids are roughly chronological; higher ≈ newer.
+            return strcmp((string) ($b['id'] ?? ''), (string) ($a['id'] ?? ''));
+        });
+
+        return array_values($candidates);
+    }
+
+    /**
+     * Reserve front sort_order slots and stamp newest→oldest (1, 2, 3…).
+     *
+     * @param  list<array{id: string, media_type: string, media_url: string, caption?: string, timestamp?: string}>  $candidates
+     * @return list<array{id: string, media_type: string, media_url: string, caption?: string, timestamp?: string, sort_order: int}>
+     */
+    private function assignNewestFirstSortOrders(User $user, array $candidates): array
+    {
+        $candidates = $this->sortCandidatesNewestFirst($candidates);
+        $count = count($candidates);
+        if ($count === 0) {
+            return [];
+        }
+
+        Portfolio::query()
+            ->where('user_id', $user->id)
+            ->increment('sort_order', $count);
+
+        foreach ($candidates as $index => $candidate) {
+            $candidates[$index]['sort_order'] = $index + 1;
+        }
+
+        return array_values($candidates);
     }
 
     /**
@@ -472,7 +529,8 @@ class InstagramPortfolioImportService
         string $mediaType,
         string $imageUrl,
         string $caption,
-        array $styles
+        array $styles,
+        ?int $sortOrder = null
     ): ?Portfolio {
         $exists = Portfolio::query()
             ->withDeleted()
@@ -579,10 +637,15 @@ class InstagramPortfolioImportService
             'other_styles' => $other,
             'color' => $color,
             'tags' => $tags,
-            'sort_order' => (int) Portfolio::query()->where('user_id', $user->id)->max('sort_order') + 1,
+            'sort_order' => $sortOrder ?? $this->nextAppendedSortOrder((int) $user->id),
             'instagram_media_id' => $mediaId,
             'instagram_media_type' => $mediaType,
         ]);
+    }
+
+    private function nextAppendedSortOrder(int $userId): int
+    {
+        return (int) Portfolio::query()->where('user_id', $userId)->max('sort_order') + 1;
     }
 
     /**
@@ -628,8 +691,8 @@ class InstagramPortfolioImportService
             }
             $toImport[] = $candidate;
         }
-        // Fetch is newest-first; keep that order so new items get lower sort_order first.
-        $toImport = array_values($toImport);
+
+        $toImport = $this->sortCandidatesNewestFirst($toImport);
 
         if ($toImport === []) {
             return [
@@ -639,10 +702,13 @@ class InstagramPortfolioImportService
             ];
         }
 
-        $imported = 0;
-        $nextOrder = (int) StudioPortfolio::query()->where('studio_id', $studio->id)->max('sort_order');
+        $count = count($toImport);
+        StudioPortfolio::query()
+            ->where('studio_id', $studio->id)
+            ->increment('sort_order', $count);
 
-        foreach ($toImport as $candidate) {
+        $imported = 0;
+        foreach ($toImport as $index => $candidate) {
             try {
                 $mediaId = (string) $candidate['id'];
                 $mediaUrl = (string) ($candidate['media_url'] ?? '');
@@ -684,7 +750,6 @@ class InstagramPortfolioImportService
                     ? Str::limit(preg_replace('/\s+/', ' ', $caption) ?? $caption, 80, '')
                     : 'Instagram post';
 
-                $nextOrder++;
                 StudioPortfolio::create([
                     'studio_id' => $studio->id,
                     'title' => $title,
@@ -694,7 +759,7 @@ class InstagramPortfolioImportService
                     'source' => StudioPortfolio::SOURCE_INSTAGRAM,
                     'instagram_media_id' => $mediaId,
                     'instagram_media_type' => (string) ($candidate['media_type'] ?? 'IMAGE'),
-                    'sort_order' => $nextOrder,
+                    'sort_order' => $index + 1,
                 ]);
                 $imported++;
             } catch (\Throwable $e) {

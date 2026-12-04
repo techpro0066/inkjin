@@ -203,6 +203,15 @@ class ArtistDesignsController extends Controller
         return $limit;
     }
 
+    private function prependSortOrder(int $userId): int
+    {
+        ArtistDesign::query()
+            ->where('user_id', $userId)
+            ->increment('sort_order');
+
+        return 1;
+    }
+
     public function index()
     {
         $user = Auth::user();
@@ -288,7 +297,7 @@ class ArtistDesignsController extends Controller
             'suggested_placements' => $placements,
             'color' => $validated['color'],
             'tags' => $tags,
-            'sort_order' => (int) ArtistDesign::query()->where('user_id', $userId)->max('sort_order') + 1,
+            'sort_order' => $this->prependSortOrder($userId),
             'min_price' => $validated['min_price'],
             'max_price' => $validated['max_price'],
             'min_size' => $minSize,

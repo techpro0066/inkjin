@@ -39,7 +39,7 @@
             </div>
           </div>
           <div class="row aw-img-meta">
-            <span class="faint" style="font-size:12px">1080 × 1350 · 4:5</span>
+            <span class="faint" style="font-size:12px">1080 × 1440 · 3:4</span>
             <button type="button" class="aw-replace" id="btnReplaceWorkImage">Upload image</button>
           </div>
           <input type="file" id="workImage" name="workImage" accept="image/*" class="hidden">

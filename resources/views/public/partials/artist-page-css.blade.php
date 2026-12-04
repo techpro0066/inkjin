@@ -202,7 +202,7 @@ body:has(.mb:not([hidden])) .mk{display:none}
    overflow:auto;-webkit-overflow-scrolling:touch;background:#fff
  }
  .lbimg{
-   flex:0 0 auto;width:100%;min-height:0;aspect-ratio:4/5;
+   flex:0 0 auto;width:100%;min-height:0;aspect-ratio:3/4;
    max-height:min(48vh,420px);background-color:#111;background-size:cover!important;
    background-position:center!important;background-repeat:no-repeat
  }

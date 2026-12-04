@@ -208,7 +208,7 @@ main{min-width:0}
  .drawer{z-index:41!important}
  .modal .grid[style*="column-gap:20px"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .modal .row:has(>.row>.tog){flex-wrap:wrap;gap:12px 18px!important}
- .modal div[style*="aspect-ratio:4/5"]{max-width:200px}
+ .modal div[style*="aspect-ratio:3/4"],.modal div[style*="aspect-ratio:4/5"]{max-width:200px}
  .modal .row:has(>.btn[style*="margin-left:auto"]){flex-wrap:wrap}
  .modal .row>.btn[style*="margin-left:auto"]{margin-left:0!important}
  .modal .grid[style*="repeat(5,1fr);gap:8px"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}
