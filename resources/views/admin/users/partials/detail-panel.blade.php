@@ -103,12 +103,17 @@
       <div class="bg-white rounded-xl border border-outline-variant/15 p-4 space-y-0">
         <h4 class="text-sm font-bold mb-2">Studio & Scheduling</h4>
         <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
-          <span class="text-sm text-on-surface-variant shrink-0">Studio</span>
+          <span class="text-sm text-on-surface-variant shrink-0">Primary studio</span>
           <span class="text-sm font-semibold text-on-surface text-right">{{ $user['studio'] }}</span>
         </div>
         <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
-          <span class="text-sm text-on-surface-variant shrink-0">Address</span>
-          <span class="text-sm font-semibold text-on-surface text-right">{{ $user['studio_address'] ?: '—' }}</span>
+          <span class="text-sm text-on-surface-variant shrink-0">Primary address</span>
+          <span class="text-sm font-semibold text-on-surface text-right">
+            {{ $user['studio_address'] ?: '—' }}
+            @if(!empty($user['studio_maps']))
+              <a href="{{ $user['studio_maps'] }}" target="_blank" rel="noopener noreferrer" class="block text-xs font-medium text-primary mt-0.5">Open map</a>
+            @endif
+          </span>
         </div>
         <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
           <span class="text-sm text-on-surface-variant shrink-0">Scheduling</span>
@@ -133,20 +138,50 @@
         </div>
       </div>
 
+      @php
+        $linkedStudios = $user['studio_links'] ?? [];
+        $guestSpots = $user['guest_spots'] ?? [];
+      @endphp
+
       <div class="bg-white rounded-xl border border-outline-variant/15 p-4 space-y-0">
-        <h4 class="text-sm font-bold mb-2">Revenue split</h4>
-        @if(!empty($user['studio_links']))
-          @foreach($user['studio_links'] as $index => $link)
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <h4 class="text-sm font-bold m-0">Linked studios & workplaces</h4>
+          <span class="text-[11px] font-semibold text-on-surface-variant">{{ count($linkedStudios) }}</span>
+        </div>
+        @if(!empty($linkedStudios))
+          @foreach($linkedStudios as $index => $link)
             <div @class([
-              'py-2 space-y-1',
-              'border-b border-outline-variant/10' => $index < count($user['studio_links']) - 1,
+              'py-2.5 space-y-1',
+              'border-b border-outline-variant/10' => $index < count($linkedStudios) - 1,
             ])>
-              <div class="flex justify-between gap-4">
-                <span class="text-sm text-on-surface-variant shrink-0">Studio</span>
-                <span class="text-sm font-semibold text-on-surface text-right">{{ $link['studio_name'] }}</span>
+              <div class="flex justify-between gap-4 items-start">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-on-surface">{{ $link['studio_name'] }}</div>
+                  @if(!empty($link['studio_username']))
+                    <div class="text-[11px] text-on-surface-variant">{{ '@'.ltrim($link['studio_username'], '@') }}</div>
+                  @endif
+                </div>
+                @if(!empty($link['is_bookpay_studio']))
+                  <span class="text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant shrink-0">On Inkjin</span>
+                @endif
               </div>
               <div class="flex justify-between gap-4">
-                <span class="text-sm text-on-surface-variant shrink-0">Split</span>
+                <span class="text-sm text-on-surface-variant shrink-0">Address</span>
+                <span class="text-sm font-semibold text-on-surface text-right">
+                  {{ $link['address'] ?: '—' }}
+                  @if(!empty($link['maps_link']))
+                    <a href="{{ $link['maps_link'] }}" target="_blank" rel="noopener noreferrer" class="block text-xs font-medium text-primary mt-0.5">Open map</a>
+                  @endif
+                </span>
+              </div>
+              @if(!empty($link['relationship']) || !empty($link['connection_type']))
+                <div class="flex justify-between gap-4">
+                  <span class="text-sm text-on-surface-variant shrink-0">Relationship</span>
+                  <span class="text-sm font-semibold text-on-surface text-right">{{ $link['relationship'] ?: ($link['connection_type'] ?: '—') }}</span>
+                </div>
+              @endif
+              <div class="flex justify-between gap-4">
+                <span class="text-sm text-on-surface-variant shrink-0">Revenue split</span>
                 <span class="text-sm font-semibold text-on-surface text-right">
                   {{ $link['split_label'] }}
                   @if(!empty($link['is_payout_split']))
@@ -157,7 +192,64 @@
             </div>
           @endforeach
         @else
-          <p class="text-sm text-on-surface-variant py-1">No studio revenue split linked.</p>
+          <p class="text-sm text-on-surface-variant py-1">No linked studios or workplaces.</p>
+        @endif
+      </div>
+
+      <div class="bg-white rounded-xl border border-outline-variant/15 p-4 space-y-0">
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <h4 class="text-sm font-bold m-0">Guest spots</h4>
+          <span class="text-[11px] font-semibold text-on-surface-variant">{{ count($guestSpots) }}</span>
+        </div>
+        @if(!empty($guestSpots))
+          @foreach($guestSpots as $index => $spot)
+            <div @class([
+              'py-2.5 space-y-1',
+              'border-b border-outline-variant/10' => $index < count($guestSpots) - 1,
+            ])>
+              <div class="flex justify-between gap-4 items-start">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-on-surface">
+                    {{ $spot['studio_name'] ?: ($spot['city'] ?: 'Guest spot') }}
+                  </div>
+                  <div class="text-[11px] text-on-surface-variant">
+                    {{ collect([$spot['city'] ?? null, $spot['country'] ?? null])->filter()->implode(', ') }}
+                  </div>
+                </div>
+                <span class="text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant shrink-0">{{ $spot['status'] }}</span>
+              </div>
+              <div class="flex justify-between gap-4">
+                <span class="text-sm text-on-surface-variant shrink-0">Address</span>
+                <span class="text-sm font-semibold text-on-surface text-right">{{ $spot['address'] ?: '—' }}</span>
+              </div>
+              @if(!empty($spot['dates']))
+                <div class="flex justify-between gap-4">
+                  <span class="text-sm text-on-surface-variant shrink-0">Dates</span>
+                  <span class="text-sm font-semibold text-on-surface text-right">{{ $spot['dates'] }}</span>
+                </div>
+              @endif
+              @php
+                $spotSlotsTotal = $spot['slots_total'] ?? null;
+                $spotSlotsRemaining = $spot['slots_remaining'] ?? null;
+              @endphp
+              @if(!empty($spotSlotsTotal) || $spotSlotsRemaining !== null)
+                <div class="flex justify-between gap-4">
+                  <span class="text-sm text-on-surface-variant shrink-0">Slots</span>
+                  <span class="text-sm font-semibold text-on-surface text-right">
+                    @if($spotSlotsRemaining !== null && !empty($spotSlotsTotal))
+                      {{ $spotSlotsRemaining }} / {{ $spotSlotsTotal }} left
+                    @elseif(!empty($spotSlotsTotal))
+                      {{ $spotSlotsTotal }} total
+                    @else
+                      {{ $spotSlotsRemaining }} left
+                    @endif
+                  </span>
+                </div>
+              @endif
+            </div>
+          @endforeach
+        @else
+          <p class="text-sm text-on-surface-variant py-1">No guest spots linked.</p>
         @endif
       </div>
     @endif
@@ -175,7 +267,12 @@
         </div>
         <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
           <span class="text-sm text-on-surface-variant shrink-0">Address</span>
-          <span class="text-sm font-semibold text-on-surface text-right">{{ $user['studio_address'] ?: '—' }}</span>
+          <span class="text-sm font-semibold text-on-surface text-right">
+            {{ $user['studio_address'] ?: '—' }}
+            @if(!empty($user['studio_maps']))
+              <a href="{{ $user['studio_maps'] }}" target="_blank" rel="noopener noreferrer" class="block text-xs font-medium text-primary mt-0.5">Open map</a>
+            @endif
+          </span>
         </div>
         <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
           <span class="text-sm text-on-surface-variant shrink-0">Contact email</span>

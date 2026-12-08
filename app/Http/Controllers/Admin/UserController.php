@@ -244,6 +244,7 @@ class UserController extends Controller
                         ->orderByRaw('CASE status WHEN '.UserStudio::STATUS_ACTIVE.' THEN 0 WHEN '.UserStudio::STATUS_SPLIT_PROPOSED.' THEN 1 ELSE 2 END')
                         ->orderBy('id'),
                 ]),
+                'guestSpots' => fn ($q) => $q->orderByDesc('from_date')->orderByDesc('id'),
             ]))
             ->withCount(['artistDesigns', 'portfolios', 'availabilities'])
             ->where('role', '!=', 'admin');
@@ -597,8 +598,15 @@ class UserController extends Controller
                 ?: ($ownedStudio?->business_phone ?: ($detail?->mobile_number ?: '—'));
             $username = $ownedStudio?->username ?: $detail?->user_name;
             $studioName = trim((string) ($ownedStudio?->name ?? '')) ?: '—';
-            $studioAddress = trim((string) ($ownedStudio?->address ?? ''))
-                ?: trim((string) ($detail?->studio_address ?? ''));
+            $studioAddress = $this->composeAddressLine([
+                'street_number' => $ownedStudio?->street_number,
+                'street_name' => $ownedStudio?->street_name,
+                'address' => $ownedStudio?->address,
+                'postal_code' => $ownedStudio?->postal_code,
+                'city' => $ownedStudio?->city,
+                'state' => $ownedStudio?->state,
+                'country' => $ownedStudio?->country,
+            ]) ?: trim((string) ($detail?->studio_address ?? ''));
             $currency = $ownedStudio?->currency ?: $detail?->currency;
             $timezone = $ownedStudio?->timezone ?: $detail?->timezone;
             $styles = $this->resolveStyleLabels($ownedStudio?->tattoo_styles, $styleLabels);
@@ -625,7 +633,18 @@ class UserController extends Controller
             $phone = $user->phone_number ?: ($detail?->mobile_number ?: '—');
             $username = $detail?->user_name;
             $studioName = ($detail?->resolvedStudioName() ?: '—');
-            $studioAddress = $detail?->studio_address;
+            $studioAddress = $detail
+                ? (trim((string) $detail->publicStudioAddressLine())
+                    ?: $this->composeAddressLine([
+                        'street_number' => $detail->street_number,
+                        'street_name' => $detail->street_name,
+                        'address' => $detail->studio_address,
+                        'postal_code' => $detail->postal_code,
+                        'city' => $detail->city,
+                        'state' => $detail->state,
+                        'country' => $detail->country,
+                    ]))
+                : '';
             $currency = $detail?->currency;
             $timezone = $detail?->timezone;
             $styles = $isArtist ? $this->resolveStyleLabels($detail?->tattoo_styles, $styleLabels) : [];
@@ -637,6 +656,9 @@ class UserController extends Controller
                 $studioLinks = $this->mapArtistStudioLinks($user->userStudios);
                 if ($studioLinks !== [] && ($studioName === '—' || $studioName === '')) {
                     $studioName = $studioLinks[0]['studio_name'] ?? '—';
+                }
+                if (($studioAddress === '' || $studioAddress === null) && $studioLinks !== []) {
+                    $studioAddress = (string) ($studioLinks[0]['address'] ?? '');
                 }
             }
         }
@@ -697,11 +719,13 @@ class UserController extends Controller
             'payment_status' => $paymentStatus,
             'google_calendar_connected' => $isArtist ? ! empty($detail?->google_calendar_token) : null,
             'google_calendar_email' => $isArtist ? $this->resolveGoogleCalendarEmail($detail) : null,
-            'studio_address' => $studioAddress,
+            'studio_address' => $studioAddress !== '' ? $studioAddress : null,
             'studio_type' => $isStudio ? ($ownedStudio?->studio_type ?: null) : null,
             'studio_email' => $isStudio ? ($ownedStudio?->contact_email ?: $ownedStudio?->email) : null,
             'studio_phone' => $isStudio ? ($ownedStudio?->business_phone ?: null) : null,
-            'studio_maps' => $isStudio ? ($ownedStudio?->google_maps_link ?: null) : null,
+            'studio_maps' => $isStudio
+                ? ($ownedStudio?->google_maps_link ?: null)
+                : ($isArtist ? ($detail?->google_maps_link ?: null) : null),
             'default_revenue_artist_percent' => $isStudio ? $defaultRevenueArtistPercent : null,
             'default_revenue_split_label' => $isStudio
                 ? $this->formatRevenueSplitLabel($defaultRevenueArtistPercent)
@@ -709,6 +733,7 @@ class UserController extends Controller
             'studio_links' => ($isArtist || $isStudio) ? $studioLinks : [],
             'joined_artists' => $isStudio ? $studioLinks : [],
             'joined_artists_count' => $isStudio ? count($studioLinks) : 0,
+            'guest_spots' => $isArtist ? $this->mapArtistGuestSpots($user->guestSpots ?? collect()) : [],
             'currency' => $currency,
             'timezone' => $timezone,
             'acquisition_source' => ($isArtist || $isStudio)
@@ -725,7 +750,7 @@ class UserController extends Controller
 
     /**
      * @param  Collection<int, UserStudio>|iterable<int, UserStudio>  $links
-     * @return list<array{studio_name:string,studio_id:?int,artist_percent:?int,studio_percent:?int,is_payout_split:bool,split_label:string,relationship:?string}>
+     * @return list<array<string, mixed>>
      */
     private function mapArtistStudioLinks($links): array
     {
@@ -738,21 +763,113 @@ class UserController extends Controller
                 continue;
             }
 
-            $studioName = trim((string) ($link->studio?->name ?: $link->studio_name ?: ''));
+            $studio = $link->studio;
+            $studioName = trim((string) ($studio?->name ?: $link->studio_name ?: ''));
             $artistPercent = $link->revenue_split;
+            $address = $this->composeAddressLine([
+                'street_number' => $link->street_number ?: $studio?->street_number,
+                'street_name' => $link->street_name ?: $studio?->street_name,
+                'address' => $link->studio_address ?: $studio?->address,
+                'postal_code' => $link->postal_code ?: $studio?->postal_code,
+                'city' => $link->city ?: $studio?->city,
+                'state' => $link->state ?: $studio?->state,
+                'country' => $link->country ?: $studio?->country,
+            ]);
+            $relationship = trim((string) ($link->relationship ?? ''));
+            if ($relationship !== '') {
+                $relationship = ucwords(str_replace('_', ' ', $relationship));
+            }
 
             $items[] = [
                 'studio_name' => $studioName !== '' ? $studioName : '—',
                 'studio_id' => $link->studio_id ? (int) $link->studio_id : null,
+                'studio_username' => trim((string) ($studio?->username ?? '')) ?: null,
+                'address' => $address !== '' ? $address : null,
+                'city' => trim((string) ($link->city ?: $studio?->city ?: '')) ?: null,
+                'country' => trim((string) ($link->country ?: $studio?->country ?: '')) ?: null,
+                'maps_link' => trim((string) ($link->google_maps_link ?: $studio?->google_maps_link ?: '')) ?: null,
                 'artist_percent' => $artistPercent !== null ? (int) $artistPercent : null,
                 'studio_percent' => $artistPercent !== null ? max(0, 100 - (int) $artistPercent) : null,
                 'is_payout_split' => $link->isRevenueSplitPayout(),
                 'split_label' => $this->formatRevenueSplitLabel($artistPercent),
-                'relationship' => $link->relationship ?: null,
+                'relationship' => $relationship !== '' ? $relationship : null,
+                'connection_type' => $link->connection_type ?: null,
+                'is_bookpay_studio' => (int) ($link->studio_id ?? 0) > 0,
             ];
         }
 
         return $items;
+    }
+
+    /**
+     * @param  Collection<int, \App\Models\GuestSpot>|iterable<int, \App\Models\GuestSpot>  $spots
+     * @return list<array<string, mixed>>
+     */
+    private function mapArtistGuestSpots($spots): array
+    {
+        $items = [];
+        foreach ($spots as $spot) {
+            if (! $spot instanceof \App\Models\GuestSpot) {
+                continue;
+            }
+
+            $spot->ensureCompletedStatus();
+            $city = trim((string) ($spot->city ?? ''));
+            $country = trim((string) ($spot->country ?? ''));
+            $studioName = trim((string) ($spot->studio_name ?? ''));
+            $address = $this->composeAddressLine([
+                'street_number' => $spot->street_number ?? null,
+                'street_name' => $spot->street_name ?? null,
+                'address' => $spot->studio_address ?? null,
+                'postal_code' => $spot->postal_code ?? null,
+                'city' => $spot->studio_city ?: $city,
+                'state' => $spot->studio_state ?? null,
+                'country' => $spot->studio_country ?: $country,
+            ]);
+            $dates = '';
+            if ($spot->from_date && $spot->to_date) {
+                $dates = $spot->from_date->format('M j, Y').' – '.$spot->to_date->format('M j, Y');
+            } elseif ($spot->from_date) {
+                $dates = $spot->from_date->format('M j, Y');
+            }
+
+            $capacity = (int) ($spot->number_of_spots ?? 0);
+            $remaining = $spot->tracksSpotCapacity() ? (int) ($spot->remaining_spots ?? 0) : null;
+
+            $items[] = [
+                'id' => (int) $spot->id,
+                'city' => $city !== '' ? $city : '—',
+                'country' => $country !== '' ? $country : null,
+                'studio_name' => $studioName !== '' ? $studioName : null,
+                'address' => $address !== '' ? $address : null,
+                'dates' => $dates !== '' ? $dates : null,
+                'status' => (string) ($spot->effectiveStatusKey() ?? $spot->status ?? '—'),
+                'slots_total' => $capacity > 0 ? $capacity : null,
+                'slots_remaining' => $remaining,
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param  array{street_number?:mixed,street_name?:mixed,address?:mixed,postal_code?:mixed,city?:mixed,state?:mixed,country?:mixed}  $parts
+     */
+    private function composeAddressLine(array $parts): string
+    {
+        $street = trim(trim((string) ($parts['street_number'] ?? '')).' '.trim((string) ($parts['street_name'] ?? '')));
+        if ($street === '') {
+            $street = trim((string) ($parts['address'] ?? ''));
+        }
+
+        $cityLine = implode(', ', array_values(array_filter([
+            trim((string) ($parts['postal_code'] ?? '')),
+            trim((string) ($parts['city'] ?? '')),
+            trim((string) ($parts['state'] ?? '')),
+            trim((string) ($parts['country'] ?? '')),
+        ], fn (string $part) => $part !== '')));
+
+        return trim(implode(', ', array_values(array_filter([$street, $cityLine], fn (string $part) => $part !== ''))));
     }
 
     /**

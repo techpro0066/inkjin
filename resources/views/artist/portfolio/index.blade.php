@@ -1548,6 +1548,7 @@
 
       var $igImportModal = $('#instagramImportModal');
       var igImportBusy = false;
+      var $igImportInsertAfter = null;
 
       function setIgImportLock(locked) {
         $('body').toggleClass('ig-import-lock', !!locked);
@@ -1596,8 +1597,14 @@
         if (!html) return;
         var $grid = $('#portfolioGrid');
         $('#portfolioEmptyState').remove();
-        // Import queue is newest→oldest; append so the grid stays newest-first.
-        $grid.append(html);
+        var $card = $(html);
+        // Queue is newest→oldest (sort_order 1, 2, 3…). Keep new batch at the top.
+        if ($igImportInsertAfter && $igImportInsertAfter.closest('#portfolioGrid').length) {
+          $igImportInsertAfter.after($card);
+        } else {
+          $grid.prepend($card);
+        }
+        $igImportInsertAfter = $card;
         if (editor && editor.id) {
           window.PORTFOLIO_EDITOR_DATA = window.PORTFOLIO_EDITOR_DATA || {};
           window.PORTFOLIO_EDITOR_DATA[String(editor.id)] = {
@@ -1692,6 +1699,7 @@
         if (!startUrl || !nextUrl) return;
 
         igImportBusy = true;
+        $igImportInsertAfter = null;
         setIgImportLock(true);
         updateIgImportProgress(0, 0, 'Preparing…', 'Checking your latest Instagram posts.');
         openIgImportModal();
