@@ -694,7 +694,8 @@
         showSkippedPanel();
       } catch (err) {
         btn.disabled = false;
-        alert(err.message || 'Could not skip Stripe setup.');
+        if (window.bpToast) bpToast(err.message || 'Could not skip Stripe setup.', true);
+        else if (window.InkjinToast) InkjinToast.error(err.message || 'Could not skip Stripe setup.');
       }
     });
 

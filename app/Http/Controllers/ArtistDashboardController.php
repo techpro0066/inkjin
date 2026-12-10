@@ -803,9 +803,11 @@ class ArtistDashboardController extends Controller
         $ok = $info !== false
             || str_contains($mime, 'jpeg')
             || str_contains($mime, 'png')
-            || in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true);
+            || str_contains($mime, 'webp')
+            || \App\Support\AllowedUploadImages::isHeic($mime, $ext)
+            || in_array($ext, \App\Support\AllowedUploadImages::extensions(), true);
         if (! $ok) {
-            return response()->json(['success' => false, 'message' => 'Please upload a valid JPG or PNG image.'], 422);
+            return response()->json(['success' => false, 'message' => 'Please upload a valid JPG, PNG, WebP or HEIC image.'], 422);
         }
 
         $folder = public_path('uploads/booking-questions');
@@ -814,7 +816,12 @@ class ArtistDashboardController extends Controller
         }
 
         if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-            $ext = str_contains($mime, 'png') ? 'png' : 'jpg';
+            if (\App\Support\AllowedUploadImages::isHeic($mime, $ext)) {
+                // Prefer client-side HEIC→JPEG; store as jpg if raw HEIC arrives.
+                $ext = 'jpg';
+            } else {
+                $ext = str_contains($mime, 'png') ? 'png' : 'jpg';
+            }
         }
         if ($ext === 'jpeg') {
             $ext = 'jpg';

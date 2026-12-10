@@ -317,7 +317,7 @@ class StudioPageController extends Controller
             'deleted_ids' => ['nullable', 'array'],
             'deleted_ids.*' => ['integer'],
             'new_images' => ['nullable', 'array', 'max:20'],
-            'new_images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'new_images.*' => ['file', \App\Support\AllowedUploadImages::mimesRule(), 'max:8192'],
             'new_titles' => ['nullable', 'array'],
             'new_titles.*' => ['nullable', 'string', 'max:255'],
             'new_attributions' => ['nullable', 'array'],
@@ -607,9 +607,9 @@ class StudioPageController extends Controller
 
         $validated = $request->validate([
             'kind' => ['required', 'in:banner,bgD,bgM'],
-            'image' => ['required', 'file', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+            'image' => ['required', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'],
         ], [
-            'image.mimes' => 'Use a JPG, PNG or WebP image.',
+            'image.mimes' => 'Use a JPG, PNG, WebP or HEIC image.',
             'image.max' => 'This image is over 10 MB. Use a smaller one.',
         ]);
 
@@ -1160,9 +1160,9 @@ class StudioPageController extends Controller
         ];
 
         if ($requireImage) {
-            $rules['image'] = ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'];
+            $rules['image'] = ['required', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'];
         } else {
-            $rules['image'] = ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'];
+            $rules['image'] = ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'];
         }
 
         return $rules;

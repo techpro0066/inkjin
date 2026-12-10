@@ -82,15 +82,15 @@ class ArtistDesignsController extends Controller
         $rules['image'] = [
             Rule::requiredIf(fn () => $requireImage && $request->input('image_display_mode') === 'crop'),
             'nullable',
-            'image',
-            'mimes:jpeg,jpg,png,webp',
+            'file',
+            \App\Support\AllowedUploadImages::mimesRule(),
             'max:10240',
         ];
         $rules['original_image'] = [
             Rule::requiredIf($requireImage),
             'nullable',
-            'image',
-            'mimes:jpeg,jpg,png,webp',
+            'file',
+            \App\Support\AllowedUploadImages::mimesRule(),
             'max:10240',
         ];
 

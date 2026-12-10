@@ -1230,7 +1230,7 @@
               </label>
               <button type="button" class="nd-replace hidden" id="btnAdjustDesignCrop">Adjust crop</button>
             </div>
-            <input type="file" id="designImage" name="designImage" accept="image/*" class="hidden">
+            <input type="file" id="designImage" name="designImage" accept="image/*,image/heic,image/heif,.heic,.heif" class="hidden">
             <input type="hidden" id="designImageData" name="designImageData" value="">
             <input type="hidden" id="designImageDisplayMode" name="image_display_mode" value="whole">
             <p class="hidden design-field-error" data-error-for="image"></p>
@@ -2371,15 +2371,15 @@
       function openDesignCropModal(source) {
         if (!source) return;
         if (typeof source !== 'string' && (!source.type || !/^image\/(jpeg|png|webp)$/i.test(source.type))) {
-          alert('Please choose a PNG, JPG or WebP image.');
+          mpToast('Please choose a PNG, JPG or WebP image.');
           return;
         }
         if (typeof source !== 'string' && source.size > MAX_FILE_BYTES) {
-          alert('Image must be 10MB or smaller.');
+          mpToast('Image must be 10MB or smaller.');
           return;
         }
         if (typeof Cropper === 'undefined') {
-          alert('Cropper failed to load. Refresh the page and try again.');
+          mpToast('Cropper failed to load. Refresh the page and try again.');
           syncDesignImageDisplayMode($('#designImageDisplayMode').val() || 'whole');
           return;
         }
@@ -2423,7 +2423,7 @@
           $designCropperImg.off('load.designcrop error.designcrop');
           closeDesignCropModal();
           syncDesignImageDisplayMode($('#designImageDisplayMode').val());
-          alert('Could not open that image. Try another file.');
+          mpToast('Could not open that image. Try another file.');
         });
         $designCropperImg.attr('src', url);
         var imgEl = $designCropperImg[0];
@@ -2442,7 +2442,7 @@
           imageSmoothingQuality: 'high'
         });
         if (!canvas) {
-          alert('Could not read the crop. Try again.');
+          mpToast('Could not read the crop. Try again.');
           return;
         }
         var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
@@ -2630,12 +2630,19 @@
       }
 
       function handleDesignImageFile(file) {
-        if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
-          alert('Please choose a PNG, JPG or WebP image.');
+        if (!file) return;
+        if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+          InkjinHeic.normalize(file).then(handleDesignImageFile).catch(function (err) {
+            mpToast((err && err.message) || 'Could not read this HEIC image.');
+          });
+          return;
+        }
+        if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
+          mpToast('Please choose a JPG, PNG, WebP or HEIC image.');
           return;
         }
         if (file.size > MAX_FILE_BYTES) {
-          alert('Image must be 10MB or smaller.');
+          mpToast('Image must be 10MB or smaller.');
           return;
         }
         setDesignOriginalImageSource(URL.createObjectURL(file), file);
@@ -3462,7 +3469,7 @@
           }
           applyDesignFilters();
         }).catch(function (e) {
-          window.alert(e.message || 'Could not update availability.');
+          mpToast(e.message || 'Could not update availability.');
         }).finally(function () {
           $toggle.data('loading', false);
         });
@@ -3768,7 +3775,7 @@
           var msg = (xhr.responseJSON && xhr.responseJSON.message)
             ? xhr.responseJSON.message
             : 'Could not save design order.';
-          window.alert(msg);
+          mpToast(msg);
         });
       }
 

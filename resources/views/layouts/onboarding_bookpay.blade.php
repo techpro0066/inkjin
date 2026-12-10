@@ -347,6 +347,8 @@
     });
   })();
   </script>
+  <script src="{{ asset('js/heic-support.js') }}?v=2"></script>
+  <script src="{{ asset('js/inkjin-toast.js') }}?v=1"></script>
   @stack('scripts')
   <script>
   (function () {

@@ -497,7 +497,7 @@ $(function () {
             window.scrollToFirstOnboardingError(document.getElementById('stylesForm'));
           }
         } else {
-          alert(data.message || 'Could not save');
+          if (window.InkjinToast) InkjinToast.error(data.message || 'Could not save');
         }
       })
       .fail(function (xhr) {
@@ -509,7 +509,7 @@ $(function () {
             window.scrollToFirstOnboardingError(document.getElementById('stylesForm'));
           }
         } else {
-          alert('Network error. Please try again.');
+          if (window.InkjinToast) InkjinToast.error('Network error. Please try again.');
         }
       })
       .always(function () {

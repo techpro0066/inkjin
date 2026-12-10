@@ -318,28 +318,70 @@
       logoImageInput.click();
     });
 
+    function openStudioLogoCrop(file) {
+      if (!file) return;
+      if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+        InkjinHeic.normalize(file).then(openStudioLogoCrop).catch(function (err) {
+          setFieldError('logo', (err && err.message) || 'Could not read this HEIC image.');
+          logoImageInput.value = '';
+        });
+        return;
+      }
+      if (!/^image\//.test(file.type || '')) {
+        setFieldError('logo', 'Please choose a valid image file (JPG, PNG, WebP or HEIC).');
+        logoImageInput.value = '';
+        return;
+      }
+      if (logoCropper) {
+        logoCropper.destroy();
+        logoCropper = null;
+      }
+      if (logoObjectUrl) URL.revokeObjectURL(logoObjectUrl);
+      logoObjectUrl = URL.createObjectURL(file);
+      logoCropperModal.classList.add('open');
+
+      var started = false;
+      function startCropper() {
+        if (started) return;
+        started = true;
+        logoCropImage.removeEventListener('load', startCropper);
+        logoCropImage.removeEventListener('error', onCropError);
+        if (logoCropper) {
+          logoCropper.destroy();
+          logoCropper = null;
+        }
+        logoCropper = new Cropper(logoCropImage, {
+          aspectRatio: 1,
+          viewMode: 1,
+          dragMode: 'move',
+          background: false,
+          autoCropArea: 1,
+          responsive: true
+        });
+      }
+      function onCropError() {
+        if (started) return;
+        started = true;
+        logoCropImage.removeEventListener('load', startCropper);
+        logoCropImage.removeEventListener('error', onCropError);
+        closeLogoCropper();
+        setFieldError('logo', 'Could not open that image. Try a JPG, PNG or HEIC.');
+        logoImageInput.value = '';
+      }
+
+      logoCropImage.addEventListener('load', startCropper);
+      logoCropImage.addEventListener('error', onCropError);
+      logoCropImage.src = logoObjectUrl;
+      if (logoCropImage.complete && logoCropImage.naturalWidth > 0) {
+        startCropper();
+      }
+    }
+
     logoImageInput.addEventListener('change', function (e) {
       clearFieldError('logo');
       var file = e.target.files && e.target.files[0];
       if (!file) return;
-      if (!/^image\//.test(file.type)) {
-        setFieldError('logo', 'Please choose a valid image file.');
-        logoImageInput.value = '';
-        return;
-      }
-      if (logoObjectUrl) URL.revokeObjectURL(logoObjectUrl);
-      logoObjectUrl = URL.createObjectURL(file);
-      logoCropImage.src = logoObjectUrl;
-      logoCropperModal.classList.add('open');
-      if (logoCropper) logoCropper.destroy();
-      logoCropper = new Cropper(logoCropImage, {
-        aspectRatio: 1,
-        viewMode: 1,
-        dragMode: 'move',
-        background: false,
-        autoCropArea: 1,
-        responsive: true
-      });
+      openStudioLogoCrop(file);
     });
   }
 

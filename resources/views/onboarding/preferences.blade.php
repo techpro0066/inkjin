@@ -186,7 +186,7 @@ window.BPCountryOnSave = function (countryName, currencyCode, currencySymbol) {
   }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
     .then(function (result) {
       if (!result.ok || !result.data || !result.data.success) {
-        alert((result.data && result.data.message) || 'Could not update country.');
+        if (window.InkjinToast) InkjinToast.error((result.data && result.data.message) || 'Could not update country.');
         return false;
       }
       var d = result.data;
@@ -199,7 +199,7 @@ window.BPCountryOnSave = function (countryName, currencyCode, currencySymbol) {
       return true;
     })
     .catch(function () {
-      alert('Could not update country. Please try again.');
+      if (window.InkjinToast) InkjinToast.error('Could not update country. Please try again.');
       return false;
     });
 };
@@ -370,7 +370,7 @@ window.BPCountryOnSave = function (countryName, currencyCode, currencySymbol) {
               window.scrollToFirstOnboardingError(document.getElementById('prefForm'));
             }
           } else {
-            alert(data.message || 'Error');
+            if (window.InkjinToast) InkjinToast.error(data.message || 'Error');
           }
         })
         .fail(function (xhr) {
@@ -380,7 +380,7 @@ window.BPCountryOnSave = function (countryName, currencyCode, currencySymbol) {
               window.scrollToFirstOnboardingError(document.getElementById('prefForm'));
             }
           } else {
-            alert((xhr.responseJSON && xhr.responseJSON.message) || 'Error');
+            if (window.InkjinToast) InkjinToast.error((xhr.responseJSON && xhr.responseJSON.message) || 'Error');
           }
         })
         .always(function () {

@@ -103,6 +103,7 @@
     <!-- Main JS -->
     <script src="{{ asset('assets/js/main.js') }}"></script>
 
+    <script src="{{ asset('js/inkjin-toast.js') }}?v=1"></script>
     @stack('scripts')
   </body>
 </html>

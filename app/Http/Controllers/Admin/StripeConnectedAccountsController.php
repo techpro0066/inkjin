@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Console\Commands\SyncUserDetailCurrenciesCommand;
 use App\Http\Controllers\Controller;
 use App\Models\StudioPayout;
 use App\Models\UserDetail;
 use App\Services\StripeConnectService;
 use App\Support\AdminListPagination;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -236,6 +238,36 @@ class StripeConnectedAccountsController extends Controller
 
             return str_contains($haystack, $needle);
         })->values();
+    }
+
+    /**
+     * One-shot sync: user_details.currency from active Stripe payout; null if none.
+     *
+     * Query: dry_run=1, no_stripe_api=1
+     */
+    public function syncUserDetailCurrencies(Request $request): JsonResponse
+    {
+        $dryRun = $request->boolean('dry_run');
+        $useStripeApi = ! $request->boolean('no_stripe_api') && $this->stripeConnect->isConfigured();
+
+        $command = app(SyncUserDetailCurrenciesCommand::class);
+        $stats = $command->syncAll($this->stripeConnect, $useStripeApi, $dryRun);
+
+        return response()->json([
+            'success' => true,
+            'dry_run' => $dryRun,
+            'used_stripe_api' => $useStripeApi,
+            'stats' => $stats,
+            'message' => sprintf(
+                'Currency sync%s: scanned=%d updated=%d set_null=%d unchanged=%d failed=%d',
+                $dryRun ? ' (dry-run)' : '',
+                $stats['scanned'],
+                $stats['updated'],
+                $stats['set_null'],
+                $stats['unchanged'],
+                $stats['failed'],
+            ),
+        ]);
     }
 
     /**

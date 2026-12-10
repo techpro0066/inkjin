@@ -753,8 +753,15 @@
     }
   }
   function openWorkCropModalWithFile(file) {
-    if (!file || !/^image\//.test(file.type)) {
-      toast('Please choose an image file (PNG or JPG).', false);
+    if (!file) return;
+    if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+      InkjinHeic.normalize(file).then(openWorkCropModalWithFile).catch(function (err) {
+        toast((err && err.message) || 'Could not read this HEIC image.', false);
+      });
+      return;
+    }
+    if (!/^image\//.test(file.type)) {
+      toast('Please choose an image file (JPG, PNG, WebP or HEIC).', false);
       return;
     }
     if (file.size > MAX_FILE_BYTES) {

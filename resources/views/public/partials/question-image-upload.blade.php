@@ -297,65 +297,68 @@
     },
 
     prepareFileForUpload: function(file) {
+      var self = this;
       return new Promise(function(resolve, reject) {
         if (!file) {
           reject(new Error('Please choose an image.'));
           return;
         }
 
-        var url = URL.createObjectURL(file);
-        var img = new Image();
-        img.onload = function() {
-          URL.revokeObjectURL(url);
-          var maxEdge = 2400;
-          var width = img.naturalWidth || img.width || 1;
-          var height = img.naturalHeight || img.height || 1;
-          var scale = Math.min(1, maxEdge / Math.max(width, height));
-          var canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(width * scale));
-          canvas.height = Math.max(1, Math.round(height * scale));
-          var ctx = canvas.getContext('2d');
-          if (!ctx) {
-            reject(new Error('Unable to process this image. Please try a JPG instead.'));
-            return;
-          }
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var startWith = function(readyFile) {
+          var url = URL.createObjectURL(readyFile);
+          var img = new Image();
+          img.onload = function() {
+            URL.revokeObjectURL(url);
+            var maxEdge = 2400;
+            var width = img.naturalWidth || img.width || 1;
+            var height = img.naturalHeight || img.height || 1;
+            var scale = Math.min(1, maxEdge / Math.max(width, height));
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
+            var ctx = canvas.getContext('2d');
+            if (!ctx) {
+              reject(new Error('Unable to process this image. Please try a JPG instead.'));
+              return;
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-          var quality = file.size > UPLOAD_TARGET_BYTES ? 0.82 : 0.9;
-          var tryExport = function() {
-            canvas.toBlob(function(blob) {
-              if (!blob) {
-                reject(new Error('Unable to process this image. Please try a JPG instead.'));
-                return;
-              }
-              if (blob.size > UPLOAD_TARGET_BYTES && quality > 0.5) {
-                quality = Math.max(0.5, quality - 0.1);
-                tryExport();
-                return;
-              }
-              if (blob.size > MAX_BYTES) {
-                reject(new Error('Image is still too large after compression. Please choose a smaller photo.'));
-                return;
-              }
-              resolve(blobToJpegFile(blob, file.name || 'photo.jpg'));
-            }, 'image/jpeg', quality);
+            var quality = readyFile.size > UPLOAD_TARGET_BYTES ? 0.82 : 0.9;
+            var tryExport = function() {
+              canvas.toBlob(function(blob) {
+                if (!blob) {
+                  reject(new Error('Unable to process this image. Please try a JPG instead.'));
+                  return;
+                }
+                if (blob.size > UPLOAD_TARGET_BYTES && quality > 0.5) {
+                  quality = Math.max(0.5, quality - 0.1);
+                  tryExport();
+                  return;
+                }
+                if (blob.size > MAX_BYTES) {
+                  reject(new Error('Image is still too large after compression. Please choose a smaller photo.'));
+                  return;
+                }
+                resolve(blobToJpegFile(blob, readyFile.name || file.name || 'photo.jpg'));
+              }, 'image/jpeg', quality);
+            };
+            tryExport();
           };
-          tryExport();
+          img.onerror = function() {
+            URL.revokeObjectURL(url);
+            reject(new Error('Could not read this image. Please try another JPG, PNG or HEIC.'));
+          };
+          img.decoding = 'async';
+          img.src = url;
         };
-        img.onerror = function() {
-          URL.revokeObjectURL(url);
-          var ext = fileExtension(file);
-          var mime = String(file.type || '').toLowerCase();
-          if (ext === 'heic' || ext === 'heif' || mime.indexOf('heic') !== -1 || mime.indexOf('heif') !== -1) {
-            reject(new Error('This iPhone photo format could not be read. Please choose JPG, or set Camera to Most Compatible.'));
-            return;
-          }
-          reject(new Error('Could not read this image. Please try another JPG or PNG.'));
-        };
-        img.decoding = 'async';
-        img.src = url;
+
+        if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+          InkjinHeic.normalize(file).then(startWith).catch(reject);
+          return;
+        }
+        startWith(file);
       });
     },
 

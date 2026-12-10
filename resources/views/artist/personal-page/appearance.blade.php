@@ -456,8 +456,14 @@
         resolve(file);
         return;
       }
+      if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+        InkjinHeic.normalize(file).then(function (normalized) {
+          openCropper(normalized, kind).then(resolve).catch(reject);
+        }).catch(reject);
+        return;
+      }
       if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
-        reject(new Error('Use a JPG, PNG or WebP image.'));
+        reject(new Error('Use a JPG, PNG, WebP or HEIC image.'));
         return;
       }
       if (cropResolve) finishCrop(null, false);

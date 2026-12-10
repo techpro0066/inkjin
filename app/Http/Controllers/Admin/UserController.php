@@ -7,6 +7,7 @@ use App\Mail\AdminAccountStatusMail;
 use App\Models\Booking;
 use App\Models\Style;
 use App\Models\User;
+use App\Models\UserPayout;
 use App\Models\UserStudio;
 use App\Services\AdminUserDeletionService;
 use App\Support\AdminListPagination;
@@ -233,6 +234,7 @@ class UserController extends Controller
                 'userStudios' => fn ($q) => $q->where('status', UserStudio::STATUS_ACTIVE)
                     ->with('studio')
                     ->orderBy('id'),
+                'payouts' => fn ($q) => $q->where('is_active', true)->orderByDesc('id'),
                 'ownedStudio' => fn ($q) => $q->withCount('portfolios')->with([
                     'userStudios' => fn ($linkQuery) => $linkQuery
                         ->whereIn('status', [
@@ -612,16 +614,7 @@ class UserController extends Controller
             $styles = $this->resolveStyleLabels($ownedStudio?->tattoo_styles, $styleLabels);
             $social = $this->resolveStudioSocialLinks($ownedStudio);
             $instagramConnected = filled($ownedStudio?->instagram_access_token);
-            $paymentType = null;
-            $paymentStatus = null;
-            $payout = $ownedStudio?->activePayout();
-            if ($payout) {
-                $paymentType = 'stripe';
-                $paymentStatus = $payout->status ?? null;
-            } elseif ($ownedStudio?->hasSkippedStripeSetup()) {
-                $paymentType = 'skipped';
-                $paymentStatus = 'skipped';
-            }
+            [$paymentType, $paymentStatus] = $this->resolveStudioPaymentDisplay($ownedStudio);
             $defaultRevenueArtistPercent = $ownedStudio?->default_revenue_artist_percent;
             $studioLinks = $this->mapStudioArtistLinks($ownedStudio?->userStudios ?? collect());
         } else {
@@ -650,8 +643,9 @@ class UserController extends Controller
             $styles = $isArtist ? $this->resolveStyleLabels($detail?->tattoo_styles, $styleLabels) : [];
             $social = $isArtist ? $this->resolveSocialLinks($detail) : [];
             $instagramConnected = $isArtist ? filled($detail?->instagram_access_token) : null;
-            $paymentType = $detail?->payment_type;
-            $paymentStatus = $detail?->payment_status;
+            [$paymentType, $paymentStatus] = $isArtist
+                ? $this->resolveArtistPaymentDisplay($user, $detail)
+                : [null, null];
             if ($isArtist) {
                 $studioLinks = $this->mapArtistStudioLinks($user->userStudios);
                 if ($studioLinks !== [] && ($studioName === '—' || $studioName === '')) {
@@ -870,6 +864,84 @@ class UserController extends Controller
         ], fn (string $part) => $part !== '')));
 
         return trim(implode(', ', array_values(array_filter([$street, $cityLine], fn (string $part) => $part !== ''))));
+    }
+
+    /**
+     * @return array{0:?string,1:?string} [payment_type_label, payment_status_label]
+     */
+    private function resolveArtistPaymentDisplay(User $user, $detail): array
+    {
+        $typeKey = trim((string) ($detail?->payment_type ?? ''));
+        $active = null;
+        if ($user->relationLoaded('payouts')) {
+            $active = $user->payouts->first();
+        } elseif ($detail) {
+            $active = $detail->activePayout();
+        }
+
+        if ($typeKey === '' && filled($active?->stripe_account_id)) {
+            $typeKey = UserPayout::TYPE_ARTIST;
+        }
+
+        $typeLabel = match ($typeKey) {
+            UserPayout::TYPE_ARTIST => 'Artist Stripe',
+            UserPayout::TYPE_STUDIO => 'Studio account',
+            UserPayout::TYPE_INKJIN => 'Inkjin account',
+            '' => 'Not set',
+            default => ucwords(str_replace('_', ' ', $typeKey)),
+        };
+
+        if ($typeKey === UserPayout::TYPE_STUDIO) {
+            return [$typeLabel, 'Via studio'];
+        }
+
+        if (! $active || ! filled($active->stripe_account_id)) {
+            return [$typeLabel === 'Not set' ? 'Artist Stripe' : $typeLabel, 'Not connected'];
+        }
+
+        if (! empty($active->stripe_requirement)) {
+            return [$typeLabel, 'Action required'];
+        }
+
+        return [$typeLabel, $this->formatPayoutStatusLabel($active->status)];
+    }
+
+    /**
+     * @param  \App\Models\Studio|null  $ownedStudio
+     * @return array{0:?string,1:?string}
+     */
+    private function resolveStudioPaymentDisplay($ownedStudio): array
+    {
+        $payout = $ownedStudio?->activePayout();
+        if ($payout && filled($payout->stripe_account_id)) {
+            $status = ! empty($payout->stripe_requirement)
+                ? 'Action required'
+                : $this->formatPayoutStatusLabel($payout->status);
+
+            return ['Stripe', $status];
+        }
+
+        if ($ownedStudio && method_exists($ownedStudio, 'hasSkippedStripeSetup') && $ownedStudio->hasSkippedStripeSetup()) {
+            return ['Skipped', 'Skipped'];
+        }
+
+        return ['Stripe', 'Not connected'];
+    }
+
+    private function formatPayoutStatusLabel(mixed $status): string
+    {
+        $key = strtolower(trim((string) ($status ?? '')));
+
+        return match ($key) {
+            UserPayout::STATUS_APPROVED => 'Active',
+            UserPayout::STATUS_PENDING => 'Pending',
+            UserPayout::STATUS_DRAFT => 'Draft',
+            UserPayout::STATUS_DISCONNECTED => 'Disconnected',
+            UserPayout::STATUS_REJECTED => 'Rejected',
+            'skipped' => 'Skipped',
+            '' => 'Connected',
+            default => ucfirst($key),
+        };
     }
 
     /**

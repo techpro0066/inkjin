@@ -34,7 +34,7 @@
           </div>
           <div>
             <a class="btn ghost sm" href="#" id="uploadPhotoBtn"><span class="ms">upload</span>Upload photo</a>
-            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" hidden>
             <div class="help">Required. Shown to your artists in their dashboard.</div>
             <div id="avatar_error" class="field-err"></div>
           </div>
@@ -126,9 +126,27 @@
       clearFieldError('avatar');
       var file = fileInput.files && fileInput.files[0];
       if (!file || !preview) return;
-      preview.style.background = '#fff';
-      preview.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt="">';
-      if (window.bpToast) window.bpToast('Photo selected');
+      var show = function (ready) {
+        preview.style.background = '#fff';
+        preview.innerHTML = '<img src="' + URL.createObjectURL(ready) + '" alt="">';
+        if (window.bpToast) window.bpToast('Photo selected');
+      };
+      if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+        InkjinHeic.normalize(file).then(function (normalized) {
+          try {
+            var dt = new DataTransfer();
+            dt.items.add(normalized);
+            fileInput.files = dt.files;
+          } catch (e) { /* keep original */ }
+          show(normalized);
+        }).catch(function (err) {
+          if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
+          else if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
+          fileInput.value = '';
+        });
+        return;
+      }
+      show(file);
     });
   }
 

@@ -29,7 +29,7 @@ class UserSettingsController extends Controller
     public function updateAvatar(Request $request): RedirectResponse
     {
         $request->validate([
-            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'avatar' => ['required', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:4096'],
         ]);
 
         $user = $request->user();

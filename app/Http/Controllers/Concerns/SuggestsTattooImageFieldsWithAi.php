@@ -21,7 +21,7 @@ trait SuggestsTattooImageFieldsWithAi
         }
 
         $validated = $request->validate([
-            'image' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+            'image' => ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'],
             'image_data' => ['nullable', 'string'],
             'title' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],

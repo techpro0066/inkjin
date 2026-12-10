@@ -1057,10 +1057,12 @@
         // Validate new file if uploaded
         const file = avatarInput.files[0];
         const maxSize = 2 * 1024 * 1024; // 2MB
-        const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/heif', 'image/heic'];
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp', 'image/heif', 'image/heic'];
+        const avatarName = String(file.name || '').toLowerCase();
+        const isHeicName = /\.(heic|heif)$/.test(avatarName);
 
-        if (!allowedTypes.includes(file.type)) {
-          errors.avatar = 'Avatar must be an image file (JPEG, PNG, JPG, HEIF, or HEIC).';
+        if (!allowedTypes.includes(file.type) && !isHeicName && !(window.InkjinHeic && InkjinHeic.isHeic(file))) {
+          errors.avatar = 'Avatar must be an image file (JPEG, PNG, WebP, HEIF, or HEIC).';
           isValid = false;
         }
 

@@ -45,7 +45,7 @@ class AccountController extends Controller
                 new UniquePublicUsername(ignoreStudioId: $studio?->id),
                 new ReservedArtistUsername((string) ($user->email ?? '')),
             ],
-            'avatar' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
+            'avatar' => ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(true), 'max:5120'],
         ], [
             'first_name.required' => 'First name is required.',
             'last_name.required' => 'Last name is required.',
@@ -156,7 +156,7 @@ class AccountController extends Controller
             'business_phone' => ['required', 'string', 'max:50'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'tattooing_since' => ['nullable', 'integer', 'min:1900', 'max:'.((int) date('Y') + 1)],
-            'logo' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
+            'logo' => ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(true), 'max:5120'],
         ], [
             'name.required' => 'Studio name is required.',
             'street_name.required' => 'Street is required.',

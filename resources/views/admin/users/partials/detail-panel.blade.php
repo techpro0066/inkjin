@@ -416,9 +416,13 @@
         <span class="text-sm text-on-surface-variant shrink-0">Payment type</span>
         <span class="text-sm font-semibold text-on-surface text-right">{{ $user['payment_type'] ?: '—' }}</span>
       </div>
-      <div class="flex justify-between py-2 gap-4">
+      <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
         <span class="text-sm text-on-surface-variant shrink-0">Payment status</span>
         <span class="text-sm font-semibold text-on-surface text-right">{{ $user['payment_status'] ?: '—' }}</span>
+      </div>
+      <div class="flex justify-between py-2 gap-4">
+        <span class="text-sm text-on-surface-variant shrink-0">Currency</span>
+        <span class="text-sm font-semibold text-on-surface text-right">{{ !empty($user['currency']) ? strtoupper((string) $user['currency']) : '—' }}</span>
       </div>
     </div>
 

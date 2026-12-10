@@ -866,7 +866,7 @@ function checkRescheduleEligibility(bookingId) {
         })
         .catch(error => {
             console.error('Error checking reschedule eligibility:', error);
-            alert('An error occurred. Please try again.');
+            if (window.InkjinToast) InkjinToast.error('An error occurred. Please try again.');
         });
 }
 

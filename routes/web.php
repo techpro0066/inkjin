@@ -532,6 +532,8 @@ Route::middleware(['auth', 'verified', 'onboarding', 'admin'])->prefix('admin')-
     Route::put('/platform-fees', [AdminPlatformFeeController::class, 'update'])->name('admin.platform-fees.update');
     Route::get('/payouts', [AdminFinancialController::class, 'payouts'])->name('admin.payouts.index');
     Route::get('/stripe-accounts', [AdminStripeConnectedAccountsController::class, 'index'])->name('admin.stripe-accounts.index');
+    Route::get('/stripe-accounts/sync-user-detail-currencies', [AdminStripeConnectedAccountsController::class, 'syncUserDetailCurrencies'])
+        ->name('admin.stripe-accounts.sync-user-detail-currencies');
 
     Route::get('/forms', [FormController::class, 'index'])->name('admin.forms.index');
     Route::post('/forms/questions', [QuestionsController::class, 'store'])->name('admin.forms.questions.store');

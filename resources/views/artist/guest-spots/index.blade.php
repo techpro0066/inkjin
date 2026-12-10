@@ -1039,8 +1039,15 @@ function selectGuestStatus(card) {
   }
 
   function openGuestBannerCropModal(file) {
-    if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
-      showGuestBannerError('Use a JPG, PNG or WebP image.');
+    if (!file) return;
+    if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+      InkjinHeic.normalize(file).then(openGuestBannerCropModal).catch(function (err) {
+        showGuestBannerError((err && err.message) || 'Could not read this HEIC image.');
+      });
+      return;
+    }
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
+      showGuestBannerError('Use a JPG, PNG, WebP or HEIC image.');
       return;
     }
     if (file.size > GS_BANNER_MAX_BYTES) {
@@ -1048,7 +1055,7 @@ function selectGuestStatus(card) {
       return;
     }
     if (typeof Cropper === 'undefined') {
-      alert('Cropper failed to load. Refresh the page and try again.');
+      showGuestBannerError('Cropper failed to load. Refresh the page and try again.');
       return;
     }
     showGuestBannerError('');
@@ -1129,14 +1136,14 @@ function selectGuestStatus(card) {
     });
     if (!canvas) {
       $btn.prop('disabled', false);
-      alert('Could not read the crop. Try again.');
+      showGuestBannerError('Could not read the crop. Try again.');
       return;
     }
     var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
     canvas.toBlob(function (blob) {
       $btn.prop('disabled', false);
       if (!blob) {
-        alert('Could not crop this image. Try another one.');
+        showGuestBannerError('Could not crop this image. Try another one.');
         return;
       }
       clearGuestBannerObjectUrl();

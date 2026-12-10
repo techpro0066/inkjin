@@ -226,28 +226,70 @@
     profileImageInput.click();
   });
 
+  function openStudioAvatarCrop(file) {
+    if (!file) return;
+    if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+      InkjinHeic.normalize(file).then(openStudioAvatarCrop).catch(function (err) {
+        setFieldError('avatar', (err && err.message) || 'Could not read this HEIC image.');
+        profileImageInput.value = '';
+      });
+      return;
+    }
+    if (!/^image\//.test(file.type || '')) {
+      setFieldError('avatar', 'Please choose a valid image file (JPG, PNG, WebP or HEIC).');
+      profileImageInput.value = '';
+      return;
+    }
+    if (cropper) {
+      cropper.destroy();
+      cropper = null;
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    cropperModal.classList.add('open');
+
+    var started = false;
+    function startCropper() {
+      if (started) return;
+      started = true;
+      cropImage.removeEventListener('load', startCropper);
+      cropImage.removeEventListener('error', onCropError);
+      if (cropper) {
+        cropper.destroy();
+        cropper = null;
+      }
+      cropper = new Cropper(cropImage, {
+        aspectRatio: 1,
+        viewMode: 1,
+        dragMode: 'move',
+        background: false,
+        autoCropArea: 1,
+        responsive: true
+      });
+    }
+    function onCropError() {
+      if (started) return;
+      started = true;
+      cropImage.removeEventListener('load', startCropper);
+      cropImage.removeEventListener('error', onCropError);
+      closeCropperModal();
+      setFieldError('avatar', 'Could not open that image. Try a JPG, PNG or HEIC.');
+      profileImageInput.value = '';
+    }
+
+    cropImage.addEventListener('load', startCropper);
+    cropImage.addEventListener('error', onCropError);
+    cropImage.src = objectUrl;
+    if (cropImage.complete && cropImage.naturalWidth > 0) {
+      startCropper();
+    }
+  }
+
   profileImageInput.addEventListener('change', function (e) {
     clearFieldError('avatar');
     var file = e.target.files && e.target.files[0];
     if (!file) return;
-    if (!/^image\//.test(file.type)) {
-      setFieldError('avatar', 'Please choose a valid image file.');
-      profileImageInput.value = '';
-      return;
-    }
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = URL.createObjectURL(file);
-    cropImage.src = objectUrl;
-    cropperModal.classList.add('open');
-    if (cropper) cropper.destroy();
-    cropper = new Cropper(cropImage, {
-      aspectRatio: 1,
-      viewMode: 1,
-      dragMode: 'move',
-      background: false,
-      autoCropArea: 1,
-      responsive: true
-    });
+    openStudioAvatarCrop(file);
   });
 
   document.getElementById('cancelCropBtn').addEventListener('click', closeCropperModal);

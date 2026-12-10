@@ -84,8 +84,8 @@ class OnboardingController extends Controller
             'logo' => [
                 Rule::requiredIf(fn () => trim((string) ($studio->logo_url ?? '')) === ''),
                 'nullable',
-                'image',
-                'mimes:jpeg,jpg,png,webp,gif',
+                'file',
+                \App\Support\AllowedUploadImages::mimesRule(true),
                 'max:5120',
             ],
         ], [
@@ -96,7 +96,7 @@ class OnboardingController extends Controller
             'business_phone.required' => 'Business phone is required.',
             'contact_email.email' => 'Enter a valid contact email.',
             'logo.required' => 'Please upload a studio logo.',
-            'logo.image' => 'Please choose a valid image file.',
+            'logo.mimes' => 'Please choose a valid image file.',
             'logo.max' => 'Logo must be 5MB or smaller.',
         ]);
 
@@ -230,8 +230,8 @@ class OnboardingController extends Controller
             'avatar' => [
                 Rule::requiredIf(fn () => trim((string) ($studio->image_url ?? '')) === ''),
                 'nullable',
-                'image',
-                'mimes:jpeg,jpg,png,webp,gif',
+                'file',
+                \App\Support\AllowedUploadImages::mimesRule(true),
                 'max:5120',
             ],
         ], [
@@ -244,7 +244,7 @@ class OnboardingController extends Controller
             'owner_is_artist.required' => 'Please choose whether you also tattoo here.',
             'owner_is_artist.in' => 'Please choose whether you also tattoo here.',
             'avatar.required' => 'Please upload a photo.',
-            'avatar.image' => 'Please choose a valid image file.',
+            'avatar.mimes' => 'Please choose a valid image file.',
             'avatar.max' => 'Photo must be 5MB or smaller.',
         ]);
 

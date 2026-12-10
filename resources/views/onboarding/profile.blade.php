@@ -147,25 +147,67 @@ $(function () {
     });
   });
 
+  function openOnboardingAvatarCrop(file) {
+    if (!file) return;
+    if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+      InkjinHeic.normalize(file).then(openOnboardingAvatarCrop).catch(function (err) {
+        if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
+        else if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
+      });
+      return;
+    }
+    if (cropper) {
+      cropper.destroy();
+      cropper = null;
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    $cropperModal.addClass('open');
+
+    var started = false;
+    function startCropper() {
+      if (started) return;
+      started = true;
+      $cropImage.off('load.crop error.crop');
+      if (cropper) {
+        cropper.destroy();
+        cropper = null;
+      }
+      cropper = new Cropper($cropImage[0], {
+        aspectRatio: 1,
+        viewMode: 1,
+        dragMode: 'move',
+        background: false,
+        autoCropArea: 1,
+        responsive: true,
+      });
+    }
+    function onCropError() {
+      if (started) return;
+      started = true;
+      $cropImage.off('load.crop error.crop');
+      closeModal();
+      if (window.InkjinToast) InkjinToast.error('Could not open that image. Try a JPG, PNG or HEIC.');
+      else if (window.bpToast) bpToast('Could not open that image. Try a JPG, PNG or HEIC.', true);
+    }
+
+    $cropImage.off('load.crop error.crop');
+    $cropImage.on('load.crop', startCropper);
+    $cropImage.on('error.crop', onCropError);
+    $cropImage.attr('src', objectUrl);
+    var imgEl = $cropImage[0];
+    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+      startCropper();
+    }
+  }
+
   $profileImageInput.on('change', function (e) {
     if (typeof window.clearOnboardingFieldError === 'function') {
       window.clearOnboardingFieldError('avatar');
     }
     var file = e.target.files && e.target.files[0];
     if (!file) return;
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = URL.createObjectURL(file);
-    $cropImage.attr('src', objectUrl);
-    $cropperModal.addClass('open');
-    if (cropper) cropper.destroy();
-    cropper = new Cropper($cropImage[0], {
-      aspectRatio: 1,
-      viewMode: 1,
-      dragMode: 'move',
-      background: false,
-      autoCropArea: 1,
-      responsive: true,
-    });
+    openOnboardingAvatarCrop(file);
   });
 
   function closeModal() {
@@ -318,7 +360,8 @@ $(function () {
         if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
           showProfileValidationErrors(xhr.responseJSON.errors);
         } else {
-          alert('Network error');
+          if (window.InkjinToast) InkjinToast.error('Network error');
+          else if (window.bpToast) bpToast('Network error', true);
         }
       })
       .always(function () {

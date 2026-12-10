@@ -773,19 +773,60 @@
 
     function openCropper(file) {
       if (!file || typeof Cropper === 'undefined' || !cropperModal || !cropImage) return;
-      if (cropObjectUrl) URL.revokeObjectURL(cropObjectUrl);
-      cropObjectUrl = URL.createObjectURL(file);
-      cropImage.src = cropObjectUrl;
+      if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+        InkjinHeic.normalize(file).then(openCropper).catch(function (err) {
+          toast((err && err.message) || 'Could not read this HEIC image.');
+        });
+        return;
+      }
+
+      if (cropper) {
+        cropper.destroy();
+        cropper = null;
+      }
+      if (cropObjectUrl) {
+        URL.revokeObjectURL(cropObjectUrl);
+        cropObjectUrl = '';
+      }
+
+      var url = URL.createObjectURL(file);
+      cropObjectUrl = url;
       cropperModal.classList.add('open');
-      if (cropper) cropper.destroy();
-      cropper = new Cropper(cropImage, {
-        aspectRatio: 1,
-        viewMode: 1,
-        dragMode: 'move',
-        background: false,
-        autoCropArea: 1,
-        responsive: true,
-      });
+
+      var started = false;
+      function startCropper() {
+        if (started) return;
+        started = true;
+        cropImage.removeEventListener('load', startCropper);
+        cropImage.removeEventListener('error', onCropError);
+        if (cropper) {
+          cropper.destroy();
+          cropper = null;
+        }
+        cropper = new Cropper(cropImage, {
+          aspectRatio: 1,
+          viewMode: 1,
+          dragMode: 'move',
+          background: false,
+          autoCropArea: 1,
+          responsive: true,
+        });
+      }
+      function onCropError() {
+        if (started) return;
+        started = true;
+        cropImage.removeEventListener('load', startCropper);
+        cropImage.removeEventListener('error', onCropError);
+        closeCropperModal();
+        toast('Could not open that image. Try a JPG, PNG or HEIC.');
+      }
+
+      cropImage.addEventListener('load', startCropper);
+      cropImage.addEventListener('error', onCropError);
+      cropImage.src = url;
+      if (cropImage.complete && cropImage.naturalWidth > 0) {
+        startCropper();
+      }
     }
 
     changePhotoBtn?.addEventListener('click', function () { avatarInput?.click(); });

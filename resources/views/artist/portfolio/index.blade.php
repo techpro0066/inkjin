@@ -816,7 +816,7 @@
               <span class="faint" style="font-size:12px">1080 × 1440 · 3:4</span>
               <button type="button" class="aw-replace" id="btnReplaceWorkImage">Upload image</button>
           </div>
-          <input type="file" id="workImage" name="workImage" accept="image/*" class="hidden">
+          <input type="file" id="workImage" name="workImage" accept="image/*,image/heic,image/heif,.heic,.heif" class="hidden">
           <input type="hidden" id="workImageData" name="workImageData" value="">
             <p class="hidden work-field-error" data-error-for="image"></p>
         </div>
@@ -1125,16 +1125,23 @@
       }
 
       function openWorkCropModalWithFile(file) {
-        if (!file || !/^image\//.test(file.type)) {
-          alert('Please choose an image file (PNG or JPG).');
+        if (!file) return;
+        if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+          InkjinHeic.normalize(file).then(openWorkCropModalWithFile).catch(function (err) {
+            mpToast((err && err.message) || 'Could not read this HEIC image.');
+          });
+          return;
+        }
+        if (!/^image\//.test(file.type)) {
+          mpToast('Please choose an image file (JPG, PNG, WebP or HEIC).');
           return;
         }
         if (file.size > MAX_FILE_BYTES) {
-          alert('Image must be 10MB or smaller.');
+          mpToast('Image must be 10MB or smaller.');
           return;
         }
         if (typeof Cropper === 'undefined') {
-          alert('Cropper failed to load. Refresh the page and try again.');
+          mpToast('Cropper failed to load. Refresh the page and try again.');
           return;
         }
         destroyWorkCropper();
@@ -1174,7 +1181,7 @@
         $workCropperImg.on('error.workcrop', function () {
           $workCropperImg.off('load.workcrop error.workcrop');
           closeWorkCropModal();
-          alert('Could not open that image. Try another file.');
+          mpToast('Could not open that image. Try another file.');
         });
         $workCropperImg.attr('src', url);
         var imgEl = $workCropperImg[0];
@@ -1203,7 +1210,7 @@
           imageSmoothingQuality: 'high'
         });
         if (!canvas) {
-          alert('Could not read the crop. Try again.');
+          mpToast('Could not read the crop. Try again.');
           return;
         }
         var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
@@ -2222,7 +2229,7 @@
             window.PORTFOLIO_EDITOR_DATA[portfolioId].is_active = isActive;
           }
         }).catch(function (e) {
-          window.alert(e.message || 'Could not update visibility.');
+          mpToast(e.message || 'Could not update visibility.');
         }).finally(function () {
           $toggle.data('loading', false);
         });

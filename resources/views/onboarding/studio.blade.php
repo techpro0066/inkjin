@@ -611,11 +611,11 @@
             window.location.href = data.redirect;
             return;
           }
-          alert(data.message || 'Could not join studio');
+          if (window.InkjinToast) InkjinToast.error(data.message || 'Could not join studio');
           $btn.prop('disabled', false).html(original);
         })
         .fail(function (xhr) {
-          alert((xhr.responseJSON && xhr.responseJSON.message) || 'Could not join studio');
+          if (window.InkjinToast) InkjinToast.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not join studio');
           $btn.prop('disabled', false).html(original);
         });
     });
@@ -712,7 +712,7 @@
               window.scrollToFirstOnboardingError(document.getElementById('studioForm'));
             }
         } else {
-          alert(data.message || 'Error');
+          if (window.InkjinToast) InkjinToast.error(data.message || 'Error');
         }
       })
       .fail(function (xhr) {
@@ -724,7 +724,7 @@
               window.scrollToFirstOnboardingError(document.getElementById('studioForm'));
             }
         } else {
-          alert((xhr.responseJSON && xhr.responseJSON.message) || 'Error');
+          if (window.InkjinToast) InkjinToast.error((xhr.responseJSON && xhr.responseJSON.message) || 'Error');
         }
       })
       .always(function () {

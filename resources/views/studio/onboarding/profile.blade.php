@@ -72,7 +72,7 @@
           </div>
           <div>
             <a class="btn ghost sm" href="#" id="uploadLogoBtn"><span class="ms">upload</span>Upload logo</a>
-            <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" hidden>
             <div class="help">Required. Square image, at least 400 × 400.</div>
             <div id="logo_error" class="field-err"></div>
           </div>
@@ -146,9 +146,27 @@
       clearFieldError('logo');
       var file = fileInput.files && fileInput.files[0];
       if (!file || !logoPreview) return;
-      logoPreview.classList.add('has-img');
-      logoPreview.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt="">';
-      if (window.bpToast) window.bpToast('Logo selected');
+      var show = function (ready) {
+        logoPreview.classList.add('has-img');
+        logoPreview.innerHTML = '<img src="' + URL.createObjectURL(ready) + '" alt="">';
+        if (window.bpToast) window.bpToast('Logo selected');
+      };
+      if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
+        InkjinHeic.normalize(file).then(function (normalized) {
+          try {
+            var dt = new DataTransfer();
+            dt.items.add(normalized);
+            fileInput.files = dt.files;
+          } catch (e) { /* keep original */ }
+          show(normalized);
+        }).catch(function (err) {
+          if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
+          else if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
+          fileInput.value = '';
+        });
+        return;
+      }
+      show(file);
     });
   }
 

@@ -1561,6 +1561,7 @@ class OnboardingController extends Controller
 
             return response()->json([
                 'success' => true,
+                'account_id' => $accountId,
                 ...$status,
                 'phases' => $phaseStatus,
             ]);
@@ -1587,7 +1588,7 @@ class OnboardingController extends Controller
                 : ['required'];
             
             $validated = $request->validate([
-                'avatar' => array_merge($avatarRule, ['image', 'mimes:jpg,jpeg,png,heif,heic', 'max:2048']),
+                'avatar' => array_merge($avatarRule, ['file', \App\Support\AllowedUploadImages::mimesRule(), 'max:2048']),
                 'first_name' => ['required', 'string', 'max:255'],
                 'last_name' => ['required', 'string', 'max:255'],
                 'user_name' => [

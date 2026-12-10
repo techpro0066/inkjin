@@ -272,7 +272,7 @@ function selectSlot(startUtc, endUtc, start, end) {
 
 document.getElementById('confirmRescheduleBtn').addEventListener('click', function() {
     if (!selectedSlot) {
-        alert('Please select a date and time slot.');
+        if (window.InkjinToast) InkjinToast.error('Please select a date and time slot.');
         return;
     }
     
@@ -300,17 +300,17 @@ document.getElementById('confirmRescheduleBtn').addEventListener('click', functi
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            alert('Booking rescheduled successfully!');
+            if (window.InkjinToast) InkjinToast.success('Booking rescheduled successfully!');
             window.location.href = '{{ route("bookings.index") }}';
         } else {
-            alert('Failed to reschedule: ' + (data.message || 'Unknown error'));
+            if (window.InkjinToast) InkjinToast.error('Failed to reschedule: ' + (data.message || 'Unknown error'));
             this.disabled = false;
             this.innerHTML = '<i class="ti ti-calendar-check me-1"></i>Confirm Reschedule';
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('An error occurred. Please try again.');
+        if (window.InkjinToast) InkjinToast.error('An error occurred. Please try again.');
         this.disabled = false;
         this.innerHTML = '<i class="ti ti-calendar-check me-1"></i>Confirm Reschedule';
     });

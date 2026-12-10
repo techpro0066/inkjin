@@ -1314,6 +1314,16 @@ async function maybeFinalizeArtistStripeConnect() {
 
   stopStripeStatusPolling();
 
+  // Capture before any UI teardown — prepareClosing used to clear stripeSessionData.
+  const accountId = stripeSessionData?.account_id
+    || window.__pendingFinalizeStripeAccountId
+    || status?.account_id
+    || (typeof window.getStripeSessionAccountId === 'function' ? window.getStripeSessionAccountId() : null)
+    || null;
+  if (accountId) {
+    window.__pendingFinalizeStripeAccountId = accountId;
+  }
+
   const changing = !!window.changingPayoutAccount && !!window.pendingChangePayoutId;
   if (changing && typeof window.prepareChangePayoutAccountClosing === 'function') {
     // Drop Stripe UI immediately so the user is not stuck waiting on the success screen.
@@ -1333,7 +1343,7 @@ async function maybeFinalizeArtistStripeConnect() {
     return;
   }
 
-  await tryAutoSaveArtistStripe();
+  await tryAutoSaveArtistStripe(accountId);
 }
 
 function startStripeStatusPolling() {
@@ -1344,12 +1354,59 @@ function startStripeStatusPolling() {
   }, changing ? 1000 : 2000);
 }
 
-async function tryAutoSaveArtistStripe() {
+function showChangePayoutFinalizeError(message) {
+  const msg = message || 'Stripe is complete, but saving failed. Please refresh the page to try again.';
+  const modalBody = document.getElementById('changePayoutAccountBody');
+  if (modalBody && window.changingPayoutAccount) {
+    modalBody.innerHTML =
+      '<div class="pc-wait" role="alert">' +
+        '<b style="color:var(--red)">Could not finish payout change</b>' +
+        '<span style="font-size:13px;color:var(--muted)">' + String(msg).replace(/</g, '&lt;') + '</span>' +
+        '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
+          '<button type="button" class="btn ghost js-close-change-payout-account">Close</button>' +
+          '<button type="button" class="btn" id="changePayoutFinalizeRetryBtn">Try again</button>' +
+        '</div>' +
+      '</div>';
+    const footer = document.getElementById('changePayoutAccountFooter');
+    if (footer) footer.classList.add('hidden');
+    modalBody.querySelectorAll('.js-close-change-payout-account').forEach(function (el) {
+      el.addEventListener('click', function () {
+        if (typeof window.closeChangePayoutAccountModal === 'function') {
+          window.closeChangePayoutAccountModal();
+        }
+      });
+    });
+    const retryBtn = document.getElementById('changePayoutFinalizeRetryBtn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', function () {
+        autoSaveArtistStripeInProgress = false;
+        artistStripeAutoSaved = false;
+        if (typeof window.prepareChangePayoutAccountClosing === 'function') {
+          window.prepareChangePayoutAccountClosing();
+        }
+        tryAutoSaveArtistStripe(window.__pendingFinalizeStripeAccountId || null).catch(function () {});
+      });
+    }
+  }
+  if (window.InkjinToast) InkjinToast.error(msg);
+  else if (window.bpToast) bpToast(msg, true);
+}
+
+async function tryAutoSaveArtistStripe(forcedAccountId) {
   if (autoSaveArtistStripeInProgress || artistStripeAutoSaved) return;
 
-  const accountId = stripeSessionData?.account_id;
-  if (!accountId) return;
+  const accountId = forcedAccountId
+    || stripeSessionData?.account_id
+    || window.__pendingFinalizeStripeAccountId
+    || null;
+  if (!accountId) {
+    if (window.changingPayoutAccount) {
+      showChangePayoutFinalizeError('Missing Stripe account id. Please refresh and try again.');
+    }
+    return;
+  }
 
+  window.__pendingFinalizeStripeAccountId = accountId;
   autoSaveArtistStripeInProgress = true;
   const savingMsg = document.getElementById('artistStripeSavingMessage')
     || document.getElementById('changePayoutAccountSavingMessage');
@@ -1374,23 +1431,23 @@ async function tryAutoSaveArtistStripe() {
           stripe_account_id: accountId,
         }),
       });
-      data = await res.json();
+      data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.success) {
         throw new Error(data.message || 'Could not activate the new payout account.');
       }
     } else {
-  const fd = new FormData();
-  fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+      const fd = new FormData();
+      fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
       fd.append('payment_type', document.getElementById('payment_type')?.value || 'artist_account');
-  fd.append('stripe_account_id', accountId);
-    const res = await fetch(savePaymentUrl, {
-      method: 'POST',
-      body: fd,
-      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
-    });
-      data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || (data.errors?.stripe_connect?.[0]) || 'Could not save Stripe payout connection.');
+      fd.append('stripe_account_id', accountId);
+      const res = await fetch(savePaymentUrl, {
+        method: 'POST',
+        body: fd,
+        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+      });
+      data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || (data.errors?.stripe_connect?.[0]) || 'Could not save Stripe payout connection.');
       }
     }
 
@@ -1399,6 +1456,7 @@ async function tryAutoSaveArtistStripe() {
     setArtistStripeNeedsActionUi(!!data.artist_stripe_needs_action);
     if (savingMsg) savingMsg.classList.add('hidden');
     autoSaveArtistStripeInProgress = false;
+    window.__pendingFinalizeStripeAccountId = null;
 
     if (changing) {
       window.changingPayoutAccount = false;
@@ -1407,15 +1465,23 @@ async function tryAutoSaveArtistStripe() {
         window.closeChangePayoutAccountModal();
       }
       window.location.reload();
+      return;
     }
   } catch (err) {
     autoSaveArtistStripeInProgress = false;
     if (savingMsg) savingMsg.classList.add('hidden');
+    const errMsg = err.message || 'Stripe is complete, but saving failed. Please refresh the page to try again.';
+    if (changing) {
+      showChangePayoutFinalizeError(errMsg);
+      return;
+    }
     const errEl = document.getElementById('changePayoutAccountStripeError')
       || document.getElementById('stripe_connect_error');
     if (errEl) {
-      errEl.textContent = err.message || 'Stripe is complete, but saving failed. Please refresh the page to try again.';
+      errEl.textContent = errMsg;
       errEl.classList.remove('hidden');
+    } else if (window.InkjinToast) {
+      InkjinToast.error(errMsg);
     }
   }
 }
@@ -1445,6 +1511,7 @@ async function createStripeSession(options = {}) {
   if (!res.ok || !data.client_secret) throw new Error(data.message || 'Could not start Stripe onboarding.');
   stripeSessionData = data;
   if (data.payout_id) window.pendingChangePayoutId = data.payout_id;
+  if (data.account_id) window.__pendingFinalizeStripeAccountId = data.account_id;
   return data;
 }
 
@@ -2142,7 +2209,7 @@ window.getStripeSessionAccountId = function () { return stripeSessionData?.accou
         }).then(function (res) {
           if (!res.ok || !res.d.success) {
             if (window.bpToast) window.bpToast((res.d && res.d.message) || 'Could not send request', true);
-            else alert((res.d && res.d.message) || 'Could not send request');
+            else if (window.InkjinToast) InkjinToast.error((res.d && res.d.message) || 'Could not send request');
             syncAskSendBtn();
             askSendBtn.innerHTML = original;
             return;
@@ -2152,7 +2219,7 @@ window.getStripeSessionAccountId = function () { return stripeSessionData?.accou
           window.location.reload();
         }).catch(function () {
           if (window.bpToast) window.bpToast('Could not send request', true);
-          else alert('Could not send request');
+          else if (window.InkjinToast) InkjinToast.error('Could not send request');
           syncAskSendBtn();
           askSendBtn.innerHTML = original;
         });
@@ -2848,11 +2915,17 @@ window.getStripeSessionAccountId = function () { return stripeSessionData?.accou
       if (trigger) trigger.focus();
     }
     function prepareClosing() {
-      if (typeof window.resetStripeMount === 'function') {
-        window.resetStripeMount();
-      } else if (typeof window.stopStripeStatusPolling === 'function') {
+      // Keep account id for finalize; only tear down the Connect mount UI.
+      if (typeof window.stopStripeStatusPolling === 'function') {
         window.stopStripeStatusPolling();
       }
+      try {
+        onboardingMounted = false;
+        connectInstance = null;
+      } catch (e) {}
+      var mount = document.getElementById('changePayoutAccountStripeMount')
+        || document.getElementById('stripeConnectMount');
+      if (mount) mount.innerHTML = '';
       modal.classList.remove('pay-modal-stripe');
       if (footer) footer.classList.add('hidden');
       if (body) {

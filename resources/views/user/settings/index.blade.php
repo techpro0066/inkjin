@@ -40,7 +40,7 @@
           @csrf
           <div>
             <label for="avatar" class="block text-xs font-semibold text-on-surface-variant mb-1.5">Upload image</label>
-            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp" required
+            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" required
               class="block w-full text-sm text-on-surface file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/15 cursor-pointer border border-outline-variant/30 rounded-xl bg-surface-container-low/50 px-2 py-2">
             <p class="text-xs text-on-surface-variant mt-2">JPG, PNG or WebP. Up to 4&nbsp;MB.</p>
           </div>
@@ -247,10 +247,29 @@
   if (!input || !preview) return;
   input.addEventListener('change', function () {
     var f = input.files && input.files[0];
-    if (!f || !f.type || !f.type.startsWith('image/')) return;
-    var url = URL.createObjectURL(f);
-    preview.onload = function () { URL.revokeObjectURL(url); };
-    preview.src = url;
+    if (!f) return;
+    var showPreview = function (file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) return;
+      var url = URL.createObjectURL(file);
+      preview.onload = function () { URL.revokeObjectURL(url); };
+      preview.src = url;
+    };
+    if (window.InkjinHeic && InkjinHeic.isHeic(f)) {
+      InkjinHeic.normalize(f).then(function (normalized) {
+        try {
+          var dt = new DataTransfer();
+          dt.items.add(normalized);
+          input.files = dt.files;
+        } catch (e) { /* keep original; server also accepts HEIC */ }
+        showPreview(normalized);
+      }).catch(function (err) {
+        if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
+        else if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
+        input.value = '';
+      });
+      return;
+    }
+    showPreview(f);
   });
 })();
 </script>

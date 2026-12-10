@@ -691,24 +691,24 @@ class InkJinController extends Controller
 
         $mime = strtolower((string) ($file->getMimeType() ?: ''));
         $ext = strtolower((string) $file->getClientOriginalExtension());
-        $allowedMime = [
-            'image/jpeg',
-            'image/jpg',
-            'image/pjpeg',
-            'image/png',
-            'image/webp',
-            'image/gif',
-        ];
-        $allowedExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+        $allowedMime = \App\Support\AllowedUploadImages::mimeTypes(true);
+        $allowedExt = \App\Support\AllowedUploadImages::extensions(true);
 
         if (in_array($mime, $allowedMime, true) || in_array($ext, $allowedExt, true)) {
             // Trust browser-normalized JPEG uploads even if getimagesize fails briefly.
             if (str_contains($mime, 'jpeg') || in_array($ext, ['jpg', 'jpeg'], true)) {
                 return true;
             }
+            // HEIC is accepted; browsers usually convert to JPEG before upload.
+            if (\App\Support\AllowedUploadImages::isHeic($mime, $ext)) {
+                return true;
+            }
+            if (str_contains($mime, 'png') || str_contains($mime, 'webp') || str_contains($mime, 'gif')) {
+                return true;
+            }
         }
 
-        return 'Please upload a valid JPG or PNG image.';
+        return 'Please upload a valid JPG, PNG, WebP or HEIC image.';
     }
 
     private function resolveUploadImageExtension(\Illuminate\Http\UploadedFile $file): string
