@@ -263,7 +263,7 @@
           </div>
               <div>
                 <button type="button" class="btn sm ghost" id="changePhotoBtn">Change photo</button>
-                <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
+                <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.hif" hidden>
                 <div class="faint" style="font-size:12px;margin-top:8px">Professional headshots increase booking conversion by 40%</div>
         </div>
         </div>
@@ -775,7 +775,7 @@
       if (!file || typeof Cropper === 'undefined' || !cropperModal || !cropImage) return;
       if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
         InkjinHeic.normalize(file).then(openCropper).catch(function (err) {
-          toast((err && err.message) || 'Could not read this HEIC image.');
+          toast((err && err.message) || 'Could not read this HEIC/HEIF image.');
         });
         return;
       }
@@ -818,7 +818,7 @@
         cropImage.removeEventListener('load', startCropper);
         cropImage.removeEventListener('error', onCropError);
         closeCropperModal();
-        toast('Could not open that image. Try a JPG, PNG or HEIC.');
+        toast('Could not open that image. Try a JPG, PNG, HEIC or HEIF.');
       }
 
       cropImage.addEventListener('load', startCropper);

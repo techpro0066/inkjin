@@ -193,7 +193,7 @@
               <div class="row g-3">
                 <div class="col-md-6 mb-3">
                   <label class="form-label">Profile Avatar <span class="text-danger">*</span></label>
-                  <input type="file" class="dropify" id="avatar" name="avatar" data-allowed-file-extensions="jpg jpeg png heif heic" data-max-file-size="2M" data-show-errors="true" data-height="200" data-default-file="{{ $userDetail->avatar ? asset($userDetail->avatar) : '' }}">
+                  <input type="file" class="dropify" id="avatar" name="avatar" data-allowed-file-extensions="jpg jpeg png heif heic hif" data-max-file-size="2M" data-show-errors="true" data-height="200" data-default-file="{{ $userDetail->avatar ? asset($userDetail->avatar) : '' }}">
                   <small class="text-muted d-block mt-2">Recommended: 400x400, Max 2MB (JPG, PNG, HEIF, HEIC)</small>
                   <p class="text-danger mt-1 mb-0" id="avatar_error" style="display: none; font-size: 0.875rem;"></p>
                 </div>
@@ -1059,7 +1059,7 @@
         const maxSize = 2 * 1024 * 1024; // 2MB
         const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp', 'image/heif', 'image/heic'];
         const avatarName = String(file.name || '').toLowerCase();
-        const isHeicName = /\.(heic|heif)$/.test(avatarName);
+        const isHeicName = /\.(heic|heif|hif)$/.test(avatarName);
 
         if (!allowedTypes.includes(file.type) && !isHeicName && !(window.InkjinHeic && InkjinHeic.isHeic(file))) {
           errors.avatar = 'Avatar must be an image file (JPEG, PNG, WebP, HEIF, or HEIC).';

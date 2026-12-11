@@ -45,7 +45,7 @@ class AccountController extends Controller
                 new UniquePublicUsername(ignoreStudioId: $studio?->id),
                 new ReservedArtistUsername((string) ($user->email ?? '')),
             ],
-            'avatar' => ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(true), 'max:5120'],
+            'avatar' => ['nullable', 'file', ...\App\Support\AllowedUploadImages::validationRules(true), 'max:5120'],
         ], [
             'first_name.required' => 'First name is required.',
             'last_name.required' => 'Last name is required.',
@@ -156,7 +156,7 @@ class AccountController extends Controller
             'business_phone' => ['required', 'string', 'max:50'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'tattooing_since' => ['nullable', 'integer', 'min:1900', 'max:'.((int) date('Y') + 1)],
-            'logo' => ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(true), 'max:5120'],
+            'logo' => ['nullable', 'file', ...\App\Support\AllowedUploadImages::validationRules(true), 'max:5120'],
         ], [
             'name.required' => 'Studio name is required.',
             'street_name.required' => 'Street is required.',
@@ -358,7 +358,7 @@ class AccountController extends Controller
 
         $studio->save();
 
-        // Regional market country (ISO) â€” keep address country name on studios.country untouched
+        // Regional market country (ISO) — keep address country name on studios.country untouched
         $user->country_user_belongs_in = $countryCode;
         $user->save();
 

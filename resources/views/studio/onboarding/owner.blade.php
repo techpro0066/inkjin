@@ -34,7 +34,7 @@
           </div>
           <div>
             <a class="btn ghost sm" href="#" id="uploadPhotoBtn"><span class="ms">upload</span>Upload photo</a>
-            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" hidden>
+            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif,.hif" hidden>
             <div class="help">Required. Shown to your artists in their dashboard.</div>
             <div id="avatar_error" class="field-err"></div>
           </div>
@@ -140,8 +140,8 @@
           } catch (e) { /* keep original */ }
           show(normalized);
         }).catch(function (err) {
-          if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
-          else if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
+          if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC/HEIF image.', true);
+          else if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC/HEIF image.');
           fileInput.value = '';
         });
         return;

@@ -40,7 +40,7 @@
           @csrf
           <div>
             <label for="avatar" class="block text-xs font-semibold text-on-surface-variant mb-1.5">Upload image</label>
-            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" required
+            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.hif" required
               class="block w-full text-sm text-on-surface file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/15 cursor-pointer border border-outline-variant/30 rounded-xl bg-surface-container-low/50 px-2 py-2">
             <p class="text-xs text-on-surface-variant mt-2">JPG, PNG or WebP. Up to 4&nbsp;MB.</p>
           </div>
@@ -263,8 +263,8 @@
         } catch (e) { /* keep original; server also accepts HEIC */ }
         showPreview(normalized);
       }).catch(function (err) {
-        if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
-        else if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
+        if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC/HEIF image.');
+        else if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC/HEIF image.', true);
         input.value = '';
       });
       return;

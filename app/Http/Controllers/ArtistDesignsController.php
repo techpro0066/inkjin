@@ -83,14 +83,14 @@ class ArtistDesignsController extends Controller
             Rule::requiredIf(fn () => $requireImage && $request->input('image_display_mode') === 'crop'),
             'nullable',
             'file',
-            \App\Support\AllowedUploadImages::mimesRule(),
+            ...\App\Support\AllowedUploadImages::validationRules(),
             'max:10240',
         ];
         $rules['original_image'] = [
             Rule::requiredIf($requireImage),
             'nullable',
             'file',
-            \App\Support\AllowedUploadImages::mimesRule(),
+            ...\App\Support\AllowedUploadImages::validationRules(),
             'max:10240',
         ];
 
@@ -332,7 +332,7 @@ class ArtistDesignsController extends Controller
             && ! $request->hasFile('image')
             && ($artistDesign->image_display_mode !== 'crop' || $request->hasFile('original_image'))) {
             throw ValidationException::withMessages([
-                'image' => ['Apply a crop before choosing â€œCrop to fillâ€.'],
+                'image' => ['Apply a crop before choosing “Crop to fill”.'],
             ]);
         }
 
@@ -539,7 +539,7 @@ class ArtistDesignsController extends Controller
                     $a = $intervals[$i];
                     $b = $intervals[$j];
 
-                    // Inclusive ranges; shared edge (e.g. 0â€“5 and 5â€“10) is allowed.
+                    // Inclusive ranges; shared edge (e.g. 0–5 and 5–10) is allowed.
                     if (! ($a['low'] < $b['high'] && $b['low'] < $a['high'])) {
                         continue;
                     }

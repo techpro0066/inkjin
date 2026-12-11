@@ -50,9 +50,9 @@ class PortfolioController extends Controller
         ];
 
         if ($requireImage) {
-            $rules['image'] = ['required', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'];
+            $rules['image'] = ['required', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:10240'];
         } else {
-            $rules['image'] = ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'];
+            $rules['image'] = ['nullable', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:10240'];
         }
 
         return $rules;

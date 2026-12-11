@@ -230,13 +230,13 @@
     if (!file) return;
     if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
       InkjinHeic.normalize(file).then(openStudioAvatarCrop).catch(function (err) {
-        setFieldError('avatar', (err && err.message) || 'Could not read this HEIC image.');
+        setFieldError('avatar', (err && err.message) || 'Could not read this HEIC/HEIF image.');
         profileImageInput.value = '';
       });
       return;
     }
     if (!/^image\//.test(file.type || '')) {
-      setFieldError('avatar', 'Please choose a valid image file (JPG, PNG, WebP or HEIC).');
+      setFieldError('avatar', 'Please choose a valid image file (JPG, PNG, WebP, HEIC or HEIF).');
       profileImageInput.value = '';
       return;
     }
@@ -273,7 +273,7 @@
       cropImage.removeEventListener('load', startCropper);
       cropImage.removeEventListener('error', onCropError);
       closeCropperModal();
-      setFieldError('avatar', 'Could not open that image. Try a JPG, PNG or HEIC.');
+      setFieldError('avatar', 'Could not open that image. Try a JPG, PNG, HEIC or HEIF.');
       profileImageInput.value = '';
     }
 

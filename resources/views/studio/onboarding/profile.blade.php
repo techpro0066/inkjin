@@ -72,7 +72,7 @@
           </div>
           <div>
             <a class="btn ghost sm" href="#" id="uploadLogoBtn"><span class="ms">upload</span>Upload logo</a>
-            <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" hidden>
+            <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif,.hif" hidden>
             <div class="help">Required. Square image, at least 400 × 400.</div>
             <div id="logo_error" class="field-err"></div>
           </div>
@@ -160,8 +160,8 @@
           } catch (e) { /* keep original */ }
           show(normalized);
         }).catch(function (err) {
-          if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
-          else if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
+          if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC/HEIF image.', true);
+          else if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC/HEIF image.');
           fileInput.value = '';
         });
         return;

@@ -317,7 +317,7 @@ class StudioPageController extends Controller
             'deleted_ids' => ['nullable', 'array'],
             'deleted_ids.*' => ['integer'],
             'new_images' => ['nullable', 'array', 'max:20'],
-            'new_images.*' => ['file', \App\Support\AllowedUploadImages::mimesRule(), 'max:8192'],
+            'new_images.*' => ['file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:8192'],
             'new_titles' => ['nullable', 'array'],
             'new_titles.*' => ['nullable', 'string', 'max:255'],
             'new_attributions' => ['nullable', 'array'],
@@ -529,7 +529,7 @@ class StudioPageController extends Controller
         }
 
         $tagline = $styleLabels !== []
-            ? implode(' · ', array_slice($styleLabels, 0, 3))
+            ? implode(' � ', array_slice($styleLabels, 0, 3))
             : 'Tattoo shop';
 
         $lookCfg = [
@@ -541,8 +541,8 @@ class StudioPageController extends Controller
             'avatar' => $avatarUrl,
             'initials' => $data['studioInitials'] ?? 'ST',
             'tagline' => $tagline,
-            'meta' => $metaParts !== [] ? implode(' · ', $metaParts) : 'Your city · Est. year',
-            'styles' => $styleLabels !== [] ? implode(' · ', $styleLabels) : 'Traditional · Neo-traditional · Fine line',
+            'meta' => $metaParts !== [] ? implode(' � ', $metaParts) : 'Your city � Est. year',
+            'styles' => $styleLabels !== [] ? implode(' � ', $styleLabels) : 'Traditional � Neo-traditional � Fine line',
             'bio' => $bio,
             'cta' => 'Book with us',
             'bookLine' => $artistCount === 1
@@ -607,9 +607,9 @@ class StudioPageController extends Controller
 
         $validated = $request->validate([
             'kind' => ['required', 'in:banner,bgD,bgM'],
-            'image' => ['required', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'],
+            'image' => ['required', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:10240'],
         ], [
-            'image.mimes' => 'Use a JPG, PNG, WebP or HEIC image.',
+            'image.mimes' => 'Use a JPG, PNG, WebP, HEIC or HEIF image.',
             'image.max' => 'This image is over 10 MB. Use a smaller one.',
         ]);
 
@@ -633,7 +633,7 @@ class StudioPageController extends Controller
             if ($dimensions === false || (int) $dimensions[0] !== 1500 || (int) $dimensions[1] !== 500) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Crop the banner to 1500 × 500 before saving.',
+                    'message' => 'Crop the banner to 1500 � 500 before saving.',
                 ], 422);
             }
         }
@@ -934,7 +934,7 @@ class StudioPageController extends Controller
     }
 
     /**
-     * Active studio members for Studio Page → Artists ordering.
+     * Active studio members for Studio Page ? Artists ordering.
      *
      * @return \Illuminate\Support\Collection<int, array<string, mixed>>
      */
@@ -981,7 +981,7 @@ class StudioPageController extends Controller
                 'name' => $name,
                 'initials' => $initials !== '' ? $initials : 'AR',
                 'avatar' => $avatar !== '' ? asset(ltrim($avatar, '/')) : null,
-                'relationship' => $labels[$link->relationship ?? ''] ?? '—',
+                'relationship' => $labels[$link->relationship ?? ''] ?? '�',
                 'show_on_page' => (bool) ($link->show_on_page ?? true),
             ];
         })->values();
@@ -1045,7 +1045,7 @@ class StudioPageController extends Controller
             $image = trim((string) ($design->display_image ?? ''));
             $items->push([
                 'title' => (string) ($design->title ?: 'Untitled'),
-                'subtitle' => 'by '.$name.' · Flash',
+                'subtitle' => 'by '.$name.' � Flash',
                 'image' => $image !== '' ? asset(ltrim($image, '/')) : null,
                 'image_fit' => $design->display_image_fit,
             ]);
@@ -1063,7 +1063,7 @@ class StudioPageController extends Controller
             $image = trim((string) ($portfolio->image ?? ''));
             $items->push([
                 'title' => (string) ($portfolio->title ?: 'Untitled'),
-                'subtitle' => 'by '.$name.' · Portfolio',
+                'subtitle' => 'by '.$name.' � Portfolio',
                 'image' => $image !== '' ? asset(ltrim($image, '/')) : null,
             ]);
         }
@@ -1160,9 +1160,9 @@ class StudioPageController extends Controller
         ];
 
         if ($requireImage) {
-            $rules['image'] = ['required', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'];
+            $rules['image'] = ['required', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:10240'];
         } else {
-            $rules['image'] = ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'];
+            $rules['image'] = ['nullable', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:10240'];
         }
 
         return $rules;
@@ -1248,7 +1248,7 @@ class StudioPageController extends Controller
     }
 
     /**
-     * Unique style labels from active resident artists’ pages.
+     * Unique style labels from active resident artists� pages.
      *
      * @return list<string>
      */
@@ -1368,7 +1368,7 @@ class StudioPageController extends Controller
             if ($prefix === 'banner') {
                 $dimensions = @getimagesizefromstring($binary);
                 if ($dimensions === false || $dimensions[0] !== 1500 || $dimensions[1] !== 500) {
-                    return [null, 'Crop the banner to 1500 × 500 before saving.'];
+                    return [null, 'Crop the banner to 1500 � 500 before saving.'];
                 }
             }
 

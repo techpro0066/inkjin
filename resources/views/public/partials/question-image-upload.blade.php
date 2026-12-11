@@ -162,7 +162,7 @@
     'image/heic': true,
     'image/heif': true
   };
-  var ALLOWED_EXT = { jpg: true, jpeg: true, png: true, webp: true, heic: true, heif: true };
+  var ALLOWED_EXT = { jpg: true, jpeg: true, png: true, webp: true, heic: true, heif: true, hif: true };
 
   // Keep compressed uploads under common live PHP/nginx 1–2MB caps.
   function escapeHtml(str) {
@@ -268,7 +268,7 @@
       var inputId = 'q-image-input-' + String(questionId);
       return '' +
         '<div class="q-image-upload relative" data-question-id="' + questionId + '">' +
-          '<input type="file" id="' + inputId + '" accept="image/*,image/heic,image/heif,.heic,.heif,.jpg,.jpeg,.png,.webp" multiple data-question-id="' + questionId + '" class="q-image-upload-input js-question-file">' +
+          '<input type="file" id="' + inputId + '" accept="image/*,image/heic,image/heif,.heic,.heif,.hif,.jpg,.jpeg,.png,.webp" multiple data-question-id="' + questionId + '" class="q-image-upload-input js-question-file">' +
           '<label for="' + inputId + '" class="q-image-upload-trigger">' +
             '<span class="material-symbols-outlined ms" aria-hidden="true">add_photo_alternate</span>' +
             '<b>Tap to add a photo</b><br>JPG or PNG, up to 10 MB each' +
@@ -293,7 +293,7 @@
       if (mime === 'application/octet-stream' && (!ext || ALLOWED_EXT[ext])) return '';
       if (mime.indexOf('image/') === 0) return '';
 
-      return 'Please upload a photo (JPG, PNG, or HEIC).';
+      return 'Please upload a photo (JPG, PNG, HEIC or HEIF).';
     },
 
     prepareFileForUpload: function(file) {
@@ -348,7 +348,7 @@
           };
           img.onerror = function() {
             URL.revokeObjectURL(url);
-            reject(new Error('Could not read this image. Please try another JPG, PNG or HEIC.'));
+            reject(new Error('Could not read this image. Please try another JPG, PNG, HEIC or HEIF.'));
           };
           img.decoding = 'async';
           img.src = url;

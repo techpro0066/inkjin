@@ -1230,7 +1230,7 @@
               </label>
               <button type="button" class="nd-replace hidden" id="btnAdjustDesignCrop">Adjust crop</button>
             </div>
-            <input type="file" id="designImage" name="designImage" accept="image/*,image/heic,image/heif,.heic,.heif" class="hidden">
+            <input type="file" id="designImage" name="designImage" accept="image/*,image/heic,image/heif,.heic,.heif,.hif" class="hidden">
             <input type="hidden" id="designImageData" name="designImageData" value="">
             <input type="hidden" id="designImageDisplayMode" name="image_display_mode" value="whole">
             <p class="hidden design-field-error" data-error-for="image"></p>
@@ -2633,12 +2633,12 @@
         if (!file) return;
         if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
           InkjinHeic.normalize(file).then(handleDesignImageFile).catch(function (err) {
-            mpToast((err && err.message) || 'Could not read this HEIC image.');
+            mpToast((err && err.message) || 'Could not read this HEIC/HEIF image.');
           });
           return;
         }
         if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
-          mpToast('Please choose a JPG, PNG, WebP or HEIC image.');
+          mpToast('Please choose a JPG, PNG, WebP, HEIC or HEIF image.');
           return;
         }
         if (file.size > MAX_FILE_BYTES) {

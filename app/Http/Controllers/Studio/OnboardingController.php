@@ -85,7 +85,7 @@ class OnboardingController extends Controller
                 Rule::requiredIf(fn () => trim((string) ($studio->logo_url ?? '')) === ''),
                 'nullable',
                 'file',
-                \App\Support\AllowedUploadImages::mimesRule(true),
+                ...\App\Support\AllowedUploadImages::validationRules(true),
                 'max:5120',
             ],
         ], [
@@ -231,7 +231,7 @@ class OnboardingController extends Controller
                 Rule::requiredIf(fn () => trim((string) ($studio->image_url ?? '')) === ''),
                 'nullable',
                 'file',
-                \App\Support\AllowedUploadImages::mimesRule(true),
+                ...\App\Support\AllowedUploadImages::validationRules(true),
                 'max:5120',
             ],
         ], [
@@ -326,7 +326,7 @@ class OnboardingController extends Controller
         $addressValue = trim((string) ($studio?->address ?? ''));
         $mapsHref = trim((string) ($studio?->google_maps_link ?? ''));
         $mapsLabel = $mapsHref !== ''
-            ? ((parse_url($mapsHref, PHP_URL_HOST) ?: 'google.com/maps').' · '.($addressValue !== '' ? $addressValue : 'Open map'))
+            ? ((parse_url($mapsHref, PHP_URL_HOST) ?: 'google.com/maps').' � '.($addressValue !== '' ? $addressValue : 'Open map'))
             : 'Maps link will appear here';
 
         return view('studio.onboarding.location', [
@@ -635,7 +635,7 @@ class OnboardingController extends Controller
 
         $studio->save();
 
-        // Payouts no longer finishes onboarding — next step is Your artists.
+        // Payouts no longer finishes onboarding � next step is Your artists.
         $goNext = $request->boolean('complete_onboarding') || $request->boolean('continue_to_artists');
         $nextUrl = route('studio.onboarding.artists');
 
@@ -897,7 +897,7 @@ class OnboardingController extends Controller
             $stripeConnect->finalizeStudioOwnerOnboarding($studio, $validated['account_id']);
             $studio->refresh();
 
-            // Stripe connect does not finish studio onboarding — Your artists is next.
+            // Stripe connect does not finish studio onboarding � Your artists is next.
             return response()->json([
                 'success' => true,
                 'message' => 'Stripe connected',
@@ -1016,7 +1016,7 @@ class OnboardingController extends Controller
     }
 
     /**
-     * First unfinished studio onboarding step route (profile → owner → location → terms → payouts → artists).
+     * First unfinished studio onboarding step route (profile ? owner ? location ? terms ? payouts ? artists).
      */
     public static function nextIncompleteStepRoute($user, ?Studio $studio): string
     {

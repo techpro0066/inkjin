@@ -1042,12 +1042,12 @@ function selectGuestStatus(card) {
     if (!file) return;
     if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
       InkjinHeic.normalize(file).then(openGuestBannerCropModal).catch(function (err) {
-        showGuestBannerError((err && err.message) || 'Could not read this HEIC image.');
+        showGuestBannerError((err && err.message) || 'Could not read this HEIC/HEIF image.');
       });
       return;
     }
     if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
-      showGuestBannerError('Use a JPG, PNG, WebP or HEIC image.');
+      showGuestBannerError('Use a JPG, PNG, WebP, HEIC or HEIF image.');
       return;
     }
     if (file.size > GS_BANNER_MAX_BYTES) {

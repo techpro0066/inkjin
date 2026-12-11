@@ -303,9 +303,9 @@ class PersonalPageController extends Controller
 
         $validated = $request->validate([
             'kind' => ['required', 'in:banner,bgD,bgM'],
-            'image' => ['required', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:10240'],
+            'image' => ['required', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:10240'],
         ], [
-            'image.mimes' => 'Use a JPG, PNG or WebP image.',
+            'image.mimes' => 'Use a JPG, PNG, WebP, HEIC or HEIF image.',
             'image.max' => 'This image is over 10 MB. Use a smaller one.',
         ]);
 
@@ -520,7 +520,7 @@ class PersonalPageController extends Controller
         $maxYear = (int) date('Y');
 
         $validated = $request->validate([
-            'avatar' => ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:2048'],
+            'avatar' => ['nullable', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:2048'],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'display_name' => ['nullable', 'string', 'max:100'],
@@ -616,7 +616,7 @@ class PersonalPageController extends Controller
     private function updateAppearance(Request $request, UserDetail $userDetail, array $context)
     {
         $validated = $request->validate([
-            'personal_page_background_image' => ['nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:4096'],
+            'personal_page_background_image' => ['nullable', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:4096'],
             'remove_personal_page_background_image' => ['sometimes', 'boolean'],
             'personal_page_color' => ['required', 'string', 'max:50'],
             'personal_page_name_alias' => ['sometimes', 'in:full,username,display_name'],

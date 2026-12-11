@@ -708,7 +708,7 @@ class InkJinController extends Controller
             }
         }
 
-        return 'Please upload a valid JPG, PNG, WebP or HEIC image.';
+        return 'Please upload a valid JPG, PNG, WebP, HEIC or HEIF image.';
     }
 
     private function resolveUploadImageExtension(\Illuminate\Http\UploadedFile $file): string

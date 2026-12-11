@@ -10,7 +10,7 @@ final class AllowedUploadImages
     /** @return list<string> */
     public static function extensions(bool $includeGif = false): array
     {
-        $ext = ['jpeg', 'jpg', 'png', 'webp', 'heic', 'heif'];
+        $ext = ['jpeg', 'jpg', 'png', 'webp', 'heic', 'heif', 'hif'];
         if ($includeGif) {
             $ext[] = 'gif';
         }
@@ -44,6 +44,24 @@ final class AllowedUploadImages
         return $mimes;
     }
 
+    public static function mimetypesRule(bool $includeGif = false): string
+    {
+        return 'mimetypes:'.implode(',', self::mimeTypes($includeGif));
+    }
+
+    /**
+     * Extension + MIME checks so HEIC/HEIF work even when the browser reports odd types.
+     *
+     * @return list<string>
+     */
+    public static function validationRules(bool $includeGif = false): array
+    {
+        return [
+            self::mimesRule($includeGif),
+            self::mimetypesRule($includeGif),
+        ];
+    }
+
     public static function isAllowedExtension(?string $ext): bool
     {
         $ext = strtolower(trim((string) $ext));
@@ -58,6 +76,6 @@ final class AllowedUploadImages
 
         return str_contains($mime, 'heic')
             || str_contains($mime, 'heif')
-            || in_array($ext, ['heic', 'heif'], true);
+            || in_array($ext, ['heic', 'heif', 'hif'], true);
     }
 }

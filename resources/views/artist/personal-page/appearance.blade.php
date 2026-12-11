@@ -463,7 +463,7 @@
         return;
       }
       if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
-        reject(new Error('Use a JPG, PNG, WebP or HEIC image.'));
+        reject(new Error('Use a JPG, PNG, WebP, HEIC or HEIF image.'));
         return;
       }
       if (cropResolve) finishCrop(null, false);

@@ -22,7 +22,7 @@ class ProfileUpdateRequest extends FormRequest
         $userDetail = $user ? $user->userDetail : null;
 
         return [
-            'avatar' => ['sometimes', 'nullable', 'file', \App\Support\AllowedUploadImages::mimesRule(), 'max:2048'],
+            'avatar' => ['sometimes', 'nullable', 'file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:2048'],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'user_name' => [

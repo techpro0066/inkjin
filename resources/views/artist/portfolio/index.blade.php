@@ -816,7 +816,7 @@
               <span class="faint" style="font-size:12px">1080 × 1440 · 3:4</span>
               <button type="button" class="aw-replace" id="btnReplaceWorkImage">Upload image</button>
           </div>
-          <input type="file" id="workImage" name="workImage" accept="image/*,image/heic,image/heif,.heic,.heif" class="hidden">
+          <input type="file" id="workImage" name="workImage" accept="image/*,image/heic,image/heif,.heic,.heif,.hif" class="hidden">
           <input type="hidden" id="workImageData" name="workImageData" value="">
             <p class="hidden work-field-error" data-error-for="image"></p>
         </div>
@@ -1128,12 +1128,12 @@
         if (!file) return;
         if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
           InkjinHeic.normalize(file).then(openWorkCropModalWithFile).catch(function (err) {
-            mpToast((err && err.message) || 'Could not read this HEIC image.');
+            mpToast((err && err.message) || 'Could not read this HEIC/HEIF image.');
           });
           return;
         }
         if (!/^image\//.test(file.type)) {
-          mpToast('Please choose an image file (JPG, PNG, WebP or HEIC).');
+          mpToast('Please choose an image file (JPG, PNG, WebP, HEIC or HEIF).');
           return;
         }
         if (file.size > MAX_FILE_BYTES) {

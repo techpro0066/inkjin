@@ -151,8 +151,8 @@ $(function () {
     if (!file) return;
     if (window.InkjinHeic && InkjinHeic.isHeic(file)) {
       InkjinHeic.normalize(file).then(openOnboardingAvatarCrop).catch(function (err) {
-        if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC image.');
-        else if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC image.', true);
+        if (window.InkjinToast) InkjinToast.error((err && err.message) || 'Could not read this HEIC/HEIF image.');
+        else if (window.bpToast) bpToast((err && err.message) || 'Could not read this HEIC/HEIF image.', true);
       });
       return;
     }
@@ -187,8 +187,8 @@ $(function () {
       started = true;
       $cropImage.off('load.crop error.crop');
       closeModal();
-      if (window.InkjinToast) InkjinToast.error('Could not open that image. Try a JPG, PNG or HEIC.');
-      else if (window.bpToast) bpToast('Could not open that image. Try a JPG, PNG or HEIC.', true);
+      if (window.InkjinToast) InkjinToast.error('Could not open that image. Try a JPG, PNG, HEIC or HEIF.');
+      else if (window.bpToast) bpToast('Could not open that image. Try a JPG, PNG, HEIC or HEIF.', true);
     }
 
     $cropImage.off('load.crop error.crop');

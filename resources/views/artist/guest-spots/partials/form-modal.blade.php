@@ -434,7 +434,7 @@
                   </button>
                   <div id="gsBannerError" class="gs-banner-error" role="alert" hidden></div>
                   <div class="help" style="margin:8px 0 0">JPG, PNG or WebP · maximum 5 MB · at least 1500 × 500 px. The image is center-cropped to 3:1.</div>
-                  <input type="file" id="gsBannerFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" hidden>
+                  <input type="file" id="gsBannerFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.hif" hidden>
                 </div>
               </div>
 

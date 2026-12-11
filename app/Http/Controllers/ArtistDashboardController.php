@@ -807,7 +807,7 @@ class ArtistDashboardController extends Controller
             || \App\Support\AllowedUploadImages::isHeic($mime, $ext)
             || in_array($ext, \App\Support\AllowedUploadImages::extensions(), true);
         if (! $ok) {
-            return response()->json(['success' => false, 'message' => 'Please upload a valid JPG, PNG, WebP or HEIC image.'], 422);
+            return response()->json(['success' => false, 'message' => 'Please upload a valid JPG, PNG, WebP, HEIC or HEIF image.'], 422);
         }
 
         $folder = public_path('uploads/booking-questions');

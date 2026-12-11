@@ -376,7 +376,7 @@
         return;
       }
       if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
-        reject(new Error('Use a JPG, PNG, WebP or HEIC image.'));
+        reject(new Error('Use a JPG, PNG, WebP, HEIC or HEIF image.'));
         return;
       }
       if (kind === 'banner' && file.size > 5 * 1024 * 1024) {

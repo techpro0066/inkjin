@@ -28,7 +28,7 @@
     </div>
     <div style="padding:18px 22px">
       <div class="banner-upload {{ $bannerUrl ? 'has-image' : '' }}" id="bannerUploadArea" role="button" tabindex="0">
-        <input type="file" id="bannerInput" name="personal_page_background_image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" hidden>
+        <input type="file" id="bannerInput" name="personal_page_background_image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.hif" hidden>
         <div class="upload-prompt">
           <span class="ms" style="font-size:28px;color:var(--faint)">add_photo_alternate</span>
           <p style="font-weight:600;margin-top:8px">Upload banner</p>

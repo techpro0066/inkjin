@@ -1588,7 +1588,7 @@ class OnboardingController extends Controller
                 : ['required'];
             
             $validated = $request->validate([
-                'avatar' => array_merge($avatarRule, ['file', \App\Support\AllowedUploadImages::mimesRule(), 'max:2048']),
+                'avatar' => array_merge($avatarRule, ['file', ...\App\Support\AllowedUploadImages::validationRules(), 'max:2048']),
                 'first_name' => ['required', 'string', 'max:255'],
                 'last_name' => ['required', 'string', 'max:255'],
                 'user_name' => [
