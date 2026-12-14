@@ -1213,6 +1213,91 @@ class StripeConnectService
         ];
     }
 
+    /**
+     * Stripe settlement readiness for a booking payment leg (deposit or balance collection).
+     *
+     * @return array{
+     *     charge_id: string,
+     *     funds_status: string,
+     *     available_at: ?\Carbon\Carbon,
+     *     net: int,
+     *     currency: string
+     * }|null
+     */
+    public function resolvePaymentIntentSettlement(?string $paymentIntentId, ?string $knownChargeId = null): ?array
+    {
+        $chargeId = trim((string) ($knownChargeId ?? ''));
+        if ($chargeId === '') {
+            $chargeId = trim((string) ($this->resolveChargeIdFromPaymentIntent($paymentIntentId) ?? ''));
+        }
+        if ($chargeId === '') {
+            return null;
+        }
+
+        $this->initialize();
+
+        try {
+            $charge = \Stripe\Charge::retrieve([
+                'id' => $chargeId,
+                'expand' => ['balance_transaction'],
+            ]);
+
+            if (! empty($charge->refunded) || (isset($charge->amount_refunded) && (int) $charge->amount_refunded > 0)) {
+                return [
+                    'charge_id' => $chargeId,
+                    'funds_status' => \App\Support\StripeFundsStatus::REFUNDED,
+                    'available_at' => null,
+                    'net' => 0,
+                    'currency' => \App\Support\MoneyCurrency::code($charge->currency ?? null),
+                ];
+            }
+
+            if (($charge->status ?? '') !== 'succeeded' || empty($charge->paid)) {
+                return [
+                    'charge_id' => $chargeId,
+                    'funds_status' => \App\Support\StripeFundsStatus::INCOMING,
+                    'available_at' => null,
+                    'net' => 0,
+                    'currency' => \App\Support\MoneyCurrency::code($charge->currency ?? null),
+                ];
+            }
+
+            $bt = $charge->balance_transaction ?? null;
+            if (! is_object($bt)) {
+                return [
+                    'charge_id' => $chargeId,
+                    'funds_status' => \App\Support\StripeFundsStatus::UNKNOWN,
+                    'available_at' => null,
+                    'net' => 0,
+                    'currency' => \App\Support\MoneyCurrency::code($charge->currency ?? null),
+                ];
+            }
+
+            $availableOn = (int) ($bt->available_on ?? 0);
+            $availableAt = $availableOn > 0 ? \Carbon\Carbon::createFromTimestampUTC($availableOn) : null;
+            $btStatus = strtolower((string) ($bt->status ?? ''));
+            $isAvailable = $btStatus === 'available';
+
+            return [
+                'charge_id' => $chargeId,
+                'funds_status' => $isAvailable
+                    ? \App\Support\StripeFundsStatus::AVAILABLE
+                    : \App\Support\StripeFundsStatus::INCOMING,
+                'available_at' => $isAvailable ? ($availableAt ?? now()) : $availableAt,
+                'net' => (int) ($bt->net ?? 0),
+                'currency' => \App\Support\MoneyCurrency::code($bt->currency ?? null),
+            ];
+        } catch (ApiErrorException $e) {
+            Log::warning('Could not resolve Stripe payment settlement', [
+                'payment_intent_id' => $paymentIntentId,
+                'charge_id' => $chargeId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
     public function resolveChargeIdFromPaymentIntent(?string $paymentIntentId): ?string
     {
         if ($paymentIntentId === null || trim($paymentIntentId) === '') {

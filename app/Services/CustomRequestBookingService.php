@@ -192,6 +192,7 @@ class CustomRequestBookingService
 
         $this->linkCustomRequestToBooking($customRequest, $booking, $studioRequest);
         $this->sendConfirmationEmails($booking);
+        app(BookingStripeFundsService::class)->syncBooking($booking);
 
         return $booking;
     }

@@ -25,6 +25,8 @@ class ArtistPayout extends Model
         'currency',
         'status',
         'failure_reason',
+        'funds_status_at_attempt',
+        'funds_blocked_reason',
     ];
 
     protected $casts = [

@@ -464,6 +464,7 @@ class PaymentLinkCheckoutService
 
             $this->markLinkPaid($locked, $booking, $paymentIntentId, $vivaOrderCode, $paymentMethod);
             $this->sendEmails($booking, $client, $userDetail, $locked);
+            app(BookingStripeFundsService::class)->syncBooking($booking);
 
             return $booking;
         });

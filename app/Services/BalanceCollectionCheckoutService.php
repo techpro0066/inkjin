@@ -351,7 +351,10 @@ class BalanceCollectionCheckoutService
             }
             $this->completePaidBooking($booking, (float) $locked->amount);
 
-            return $booking->fresh() ?? $booking;
+            $booking = $booking->fresh() ?? $booking;
+            app(BookingStripeFundsService::class)->syncBooking($booking);
+
+            return $booking;
         });
     }
 

@@ -296,8 +296,8 @@ class UserController extends Controller
                             $linkOrStudio->orWhereHas('studio', function ($studioQuery) use ($search) {
                                 $studioQuery->where('name', 'like', "%{$search}%")
                                     ->orWhere('username', 'like', "%{$search}%")
-                                    ->orWhere('city', 'like', "%{$search}%")
-                                    ->orWhere('country', 'like', "%{$search}%");
+                            ->orWhere('city', 'like', "%{$search}%")
+                            ->orWhere('country', 'like', "%{$search}%");
                             });
                         });
                     });

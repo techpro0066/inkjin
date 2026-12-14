@@ -351,6 +351,7 @@ class ManagedRequestBookingService
 
         $this->linkRequestToBooking($bookingRequest, $booking);
         $this->sendConfirmationEmails($booking);
+        app(BookingStripeFundsService::class)->syncBooking($booking);
 
         return $booking;
     }

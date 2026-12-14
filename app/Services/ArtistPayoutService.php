@@ -32,6 +32,7 @@ class ArtistPayoutService
     public function __construct(
         private readonly CancellationService $cancellationService,
         private readonly StripeConnectService $stripeConnect,
+        private readonly BookingStripeFundsService $bookingStripeFunds,
         private readonly BookingCheckoutPricingService $pricing,
         private readonly PlatformPayoutAlertService $payoutAlert,
     ) {}
@@ -65,6 +66,12 @@ class ArtistPayoutService
             ->chunkById(100, function ($bookings) use (&$stats) {
                 foreach ($bookings as $booking) {
                     try {
+                        if ($this->shouldSkipBookingForStripeFunds($booking)) {
+                            $stats['skipped']++;
+
+                            continue;
+                        }
+
                         // Manual artist mode still auto-pays the studio share.
                         // Automatic mode pays artist + studio together.
                         if ($this->processBooking($booking)) {
@@ -96,11 +103,25 @@ class ArtistPayoutService
         $booking->loadMissing(['artist.userDetail.studio', 'artistPayout', 'balanceCollections']);
 
         if (! $this->isBookingPayoutEligible($booking)) {
-            $this->logPayoutSkip($booking, 'not_eligible', [
+            $skipReason = 'not_eligible';
+            if (
+                $this->hasPassedCancellationDeadline($booking)
+                && $this->bookingStripeFunds->gateAppliesToBooking($booking)
+            ) {
+                $this->bookingStripeFunds->syncBooking($booking);
+                $booking->refresh();
+                if (! $this->bookingStripeFunds->bookingPayoutFundsReady($booking)) {
+                    $skipReason = 'stripe_funds_incoming';
+                    $this->bookingStripeFunds->recordPayoutFundsSnapshot($booking, 'stripe_funds_incoming');
+                }
+            }
+
+            $this->logPayoutSkip($booking, $skipReason, [
                 'payment_status' => $booking->payment_status,
                 'status' => $booking->status,
                 'passed_cancellation_window' => $this->hasPassedCancellationDeadline($booking),
                 'refunded' => $this->isBookingRefundedForPayout($booking),
+                'payout_funds_summary' => $booking->payout_funds_summary ?? null,
             ]);
 
             return false;
@@ -219,8 +240,8 @@ class ArtistPayoutService
             'studio_remaining' => $studioRemaining,
         ]);
 
-        return false;
-    }
+            return false;
+        }
 
     /**
      * @param  array<string, mixed>  $context
@@ -232,6 +253,38 @@ class ArtistPayoutService
             'reason' => $reason,
             ...$context,
         ]);
+    }
+
+    private function shouldSkipBookingForStripeFunds(Booking $booking): bool
+    {
+        if (! $this->bookingStripeFunds->gateAppliesToBooking($booking)) {
+            return false;
+        }
+
+        if (! $this->hasPassedCancellationDeadline($booking)) {
+            return false;
+        }
+
+        $booking->loadMissing('balanceCollections', 'artistPayout');
+
+        if ($this->bookingStripeFunds->allPaidStripeLegsAvailableOnStripe($booking)) {
+            $this->bookingStripeFunds->syncBooking($booking);
+            $booking->refresh();
+
+            return false;
+        }
+
+        $this->bookingStripeFunds->syncBooking($booking);
+        $booking->refresh();
+
+        $this->logPayoutSkip($booking, 'stripe_funds_incoming', [
+            'payout_funds_summary' => $booking->payout_funds_summary,
+            'stripe_funds_status' => $booking->stripe_funds_status,
+            'gate_applies' => true,
+        ]);
+        $this->bookingStripeFunds->recordPayoutFundsSnapshot($booking, 'stripe_funds_incoming');
+
+        return true;
     }
 
     /**
@@ -292,16 +345,16 @@ class ArtistPayoutService
                 ->first();
 
             if (! $locked || $locked->pay_artist) {
-                return false;
-            }
+            return false;
+        }
 
             // Re-check under lock — another worker may have released funds.
             if (
                 $this->remainingPayoutAmount($locked, $userDetail) >= 0.01
                 || $this->remainingStudioPayoutAmount($locked, $userDetail) >= 0.01
             ) {
-                return false;
-            }
+            return false;
+        }
 
             // More platform money may still arrive (payment-link balance) — keep the booking open.
             if ($this->mayReceiveMorePlatformFunds($locked)) {
@@ -524,7 +577,23 @@ class ArtistPayoutService
             return false;
         }
 
-        return $this->hasPassedCancellationDeadline($booking);
+        if (! $this->hasPassedCancellationDeadline($booking)) {
+            return false;
+        }
+
+        if ($this->bookingStripeFunds->gateAppliesToBooking($booking)) {
+            if (! $this->bookingStripeFunds->allPaidStripeLegsAvailableOnStripe($booking)) {
+                $this->bookingStripeFunds->syncBooking($booking);
+                $booking->refresh();
+
+                return false;
+            }
+
+            $this->bookingStripeFunds->syncBooking($booking);
+            $booking->refresh();
+        }
+
+        return true;
     }
 
     /**
@@ -762,6 +831,16 @@ class ArtistPayoutService
             return false;
         }
 
+        $locked->loadMissing('balanceCollections', 'artistPayout');
+        if (! $this->bookingStripeFunds->canProceedWithTransfer($locked)) {
+            $this->logPayoutSkip($locked, 'stripe_funds_incoming', [
+                'payout_funds_summary' => $locked->payout_funds_summary,
+                'stripe_funds_status' => $locked->stripe_funds_status,
+            ]);
+
+            return false;
+        }
+
         $alreadyReleasedArtist = $this->releasedArtistAmount($locked);
         $alreadyReleasedStudio = $this->releasedStudioAmount($locked);
         $newArtistTotal = round($alreadyReleasedArtist + $artistSlice, 2);
@@ -835,6 +914,10 @@ class ArtistPayoutService
                 booking: $locked,
                 userDetail: $userDetail,
             );
+
+            if ($this->bookingStripeFunds->gateAppliesToBooking($locked)) {
+                $this->bookingStripeFunds->recordPayoutFundsSnapshot($locked, null);
+            }
 
             $idempotencyBase = 'payout_booking_'.$locked->id
                 .'_a'.MoneyCurrency::toStripeAmount($newArtistTotal, $bookingCurrency)
@@ -1028,9 +1111,9 @@ class ArtistPayoutService
             }
 
             if ($fullyPaid) {
-                $booking->update([
-                    'pay_artist' => true,
-                    'deposit_released' => true,
+            $booking->update([
+                'pay_artist' => true,
+                'deposit_released' => true,
                     'deposit_released_at' => $booking->deposit_released_at ?: now(),
                 ]);
             } elseif ($artistSlice >= 0.01 || $studioSlice >= 0.01) {
@@ -1785,10 +1868,6 @@ class ArtistPayoutService
             return null;
         }
 
-        if ($this->isBookingPayoutEligible($booking)) {
-            return null;
-        }
-
         $amount = $this->remainingPayoutAmount($booking, $userDetail);
         if ($amount < 0.01) {
             return null;
@@ -1796,6 +1875,32 @@ class ArtistPayoutService
 
         $deadline = $this->cancellationDeadlineAt($booking);
         $tz = $booking->timezone ?: config('app.timezone', 'UTC');
+
+        if (
+            $this->hasPassedCancellationDeadline($booking)
+            && $this->bookingStripeFunds->gateAppliesToBooking($booking)
+        ) {
+            $this->bookingStripeFunds->syncBooking($booking);
+            $booking->refresh();
+            if (! $this->bookingStripeFunds->bookingPayoutFundsReady($booking)) {
+                $fundsAt = $this->bookingStripeFunds->earliestFundsAvailableAt($booking);
+                $label = $fundsAt
+                    ? $fundsAt->copy()->timezone($tz)->format('M j, Y g:i A')
+                    : 'After the payment clears in Stripe';
+
+                return [
+                    'amount' => round($amount, 2),
+                    'available_at' => $fundsAt?->toIso8601String(),
+                    'available_label' => $label,
+                    'reason' => 'After the client payment is available in Stripe.',
+                    'sort_key' => $fundsAt?->format('Y-m-d H:i:s') ?? '9998-stripe-funds',
+                ];
+            }
+        }
+
+        if ($this->isBookingPayoutEligible($booking)) {
+            return null;
+        }
 
         if ($deadline && ! $this->hasPassedCancellationDeadline($booking)) {
             $label = $deadline->copy()->timezone($tz)->format('M j, Y g:i A');
@@ -1826,7 +1931,50 @@ class ArtistPayoutService
         Booking $booking,
         UserDetail $userDetail,
     ): void {
-        if ($sourceChargeId !== null && $sourceChargeId !== '') {
+        if ($this->bookingStripeFunds->gateAppliesToBooking($booking)) {
+            if (! $this->bookingStripeFunds->allPaidStripeLegsAvailableOnStripe($booking)) {
+                if ($allowManualRequest) {
+                    throw ValidationException::withMessages([
+                        'amount' => ['Payout is waiting until this booking\'s Stripe payment is available (not pending).'],
+                    ]);
+                }
+
+                throw new InsufficientPlatformBalanceException(
+                    'Payout blocked: this booking\'s Stripe deposit is still incoming.'
+                );
+            }
+
+            $linkedChargeSkipsPoolCheck = $sourceChargeId !== null
+                && $sourceChargeId !== ''
+                && $this->bookingStripeFunds->isChargeFundsAvailable($booking, $sourceChargeId);
+
+            if ($linkedChargeSkipsPoolCheck) {
+                return;
+            }
+
+            if ($this->payoutAlert->hasSufficientPlatformBalance($amount, $currency)) {
+                return;
+            }
+
+            $this->notifyLowPlatformBalance(
+                amount: $amount,
+                currency: $currency,
+                source: 'automatic_payout',
+                userDetail: $userDetail,
+                booking: $booking,
+            );
+
+            if ($allowManualRequest) {
+                throw ValidationException::withMessages([
+                    'amount' => ['Withdraw is unavailable right now. Please contact support.'],
+                ]);
+            }
+
+            throw new InsufficientPlatformBalanceException('Insufficient platform Stripe balance for payout.');
+        }
+
+        $linkedChargeSkipsPoolCheck = $sourceChargeId !== null && $sourceChargeId !== '';
+        if ($linkedChargeSkipsPoolCheck) {
             return;
         }
 
@@ -2321,6 +2469,15 @@ class ArtistPayoutService
                     $fxRate = 1.0;
                 }
                 $transferCurrency = $settlementCurrency;
+            }
+        }
+
+        if ($canLinkSource) {
+            if (
+                $this->bookingStripeFunds->gateAppliesToBooking($booking)
+                && ! $this->bookingStripeFunds->isChargeFundsAvailable($booking, $chargeIds[0])
+            ) {
+                $canLinkSource = false;
             }
         }
 

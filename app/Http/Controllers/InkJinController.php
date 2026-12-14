@@ -33,6 +33,7 @@ use App\Services\GoogleCalendarBookingSyncService;
 use App\Exceptions\GoogleCalendarEventRequiredException;
 use App\Services\ArtistPayoutService;
 use App\Services\BookingCheckoutPricingService;
+use App\Services\BookingStripeFundsService;
 use App\Support\ArtistNotificationPreferences;
 use App\Models\UserDetail;
 use App\Models\GuestSpot;
@@ -2004,6 +2005,8 @@ class InkJinController extends Controller
                 }
             }
         }
+
+        app(BookingStripeFundsService::class)->syncBooking($booking);
 
         return response()->json([
             'saved' => true,

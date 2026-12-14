@@ -155,7 +155,7 @@
     .acc-page .acc-layout{grid-template-columns:1fr;gap:14px}
     .acc-page .acc-fields{grid-template-columns:1fr}
     .acc-page .pgsaverow{margin-top:8px}
-  }
+    }
 </style>
 @endsection
 
@@ -228,7 +228,7 @@
                   <input class="in" id="first_name" name="first_name" type="text" value="{{ old('first_name', $user->first_name) }}" autocomplete="given-name">
                   <div class="acc-err" id="first_name_error" hidden></div>
                 </div>
-                <div>
+            <div>
                   <span class="fl">Last name</span>
                   <input class="in" id="last_name" name="last_name" type="text" value="{{ old('last_name', $user->last_name) }}" autocomplete="family-name">
                   <div class="acc-err" id="last_name_error" hidden></div>
@@ -262,13 +262,13 @@
             </div>
             <div style="padding:18px 22px">
               <div class="acc-fields">
-                <div>
+            <div>
                   <span class="fl">Mobile number</span>
                   <input class="in" id="mobile_number" name="mobile_number" type="tel" value="{{ old('mobile_number', $ud->mobile_number ?? '') }}" autocomplete="tel">
                   <div class="help">International format, starting with +</div>
                   <div class="acc-err" id="mobile_number_error" hidden></div>
-                </div>
-                <div>
+            </div>
+            <div>
                   <span class="fl">Email</span>
                   <div class="in ro">
                     {{ $user->email }}
@@ -309,7 +309,7 @@
               <span style="flex:1">Regional{{ $regionalLabel !== '' ? ' · '.$regionalLabel : '' }}</span>
               <span class="ms faint">chevron_right</span>
             </a>
-          </div>
+              </div>
 
           <div class="card pad acc-deact" id="accDeactCard">
             @if ($isDeactivated)
@@ -775,7 +775,7 @@
         '<div style="font-size:12px;color:#8F8A95;margin-top:10px">Or email <a href="mailto:support@inkjin.com" style="color:inherit;text-decoration:underline">support@inkjin.com</a></div>' +
       '</div>';
     document.body.appendChild(d);
-  });
+      });
     })();
   </script>
 @endsection

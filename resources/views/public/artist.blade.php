@@ -593,17 +593,24 @@
       <div class="ph"><div><h2>Portfolio</h2><p>Past work by {{ $artistPublicName }}.</p></div></div>
       <div class="pgrid">
         @foreach($artistPortfolios as $artistPortfolio)
-          <button type="button" class="pc" style="background-image:url('{{ asset($artistPortfolio->image) }}')" onclick="openPortfolioModal({{ $loop->index }})" aria-label="{{ $artistPortfolio->title }}">
-            <span class="ov">
-              <b>{{ $artistPortfolio->title }}</b>
-              <small>{{ ucwords(str_replace('-', ' ', $artistPortfolio->primary_style)) }}</small>
-              @if($booksClosed)
-                <span class="req" onclick="event.stopPropagation(); openBooksWaitlist();"><span class="ms">notifications</span>Books closed - Notify me</span>
-              @else
-                <span class="req" onclick="event.stopPropagation(); requestSimilarTattoo({{ (int) $artistPortfolio->id }});"><span class="ms">brush</span>Request similar</span>
-              @endif
-            </span>
-          </button>
+          <div class="pc-card">
+            <button type="button" class="pc" style="background-image:url('{{ asset($artistPortfolio->image) }}')" onclick="openPortfolioModal({{ $loop->index }})" aria-label="View portfolio piece: {{ $artistPortfolio->title }}">
+              <span class="ov">
+                <b>{{ $artistPortfolio->title }}</b>
+                <small>{{ ucwords(str_replace('-', ' ', $artistPortfolio->primary_style)) }}</small>
+                @if($booksClosed)
+                  <span class="req" onclick="event.stopPropagation(); openBooksWaitlist();"><span class="ms">notifications</span>Books closed – Notify me</span>
+                @else
+                  <span class="req" onclick="event.stopPropagation(); requestSimilarTattoo({{ (int) $artistPortfolio->id }});"><span class="ms">brush</span>Request similar</span>
+                @endif
+              </span>
+            </button>
+            @if($booksClosed)
+              <button type="button" class="pc-similar" onclick="openBooksWaitlist();">Books closed – Notify me</button>
+            @else
+              <button type="button" class="pc-similar" onclick="requestSimilarTattoo({{ (int) $artistPortfolio->id }});">Request similar tattoo</button>
+            @endif
+          </div>
         @endforeach
                 </div>
             </div>

@@ -365,11 +365,11 @@
         <div>
           <h4 class="text-sm font-bold mb-2">Styles</h4>
           @if(!empty($user['styles']))
-            <div class="flex flex-wrap gap-2">
-              @foreach($user['styles'] as $style)
-                <span class="inline-block bg-primary/5 text-primary text-xs font-semibold px-3 py-1 rounded-full">{{ $style }}</span>
-              @endforeach
-            </div>
+          <div class="flex flex-wrap gap-2">
+            @foreach($user['styles'] as $style)
+              <span class="inline-block bg-primary/5 text-primary text-xs font-semibold px-3 py-1 rounded-full">{{ $style }}</span>
+            @endforeach
+          </div>
           @else
             <p class="text-sm text-on-surface-variant">No styles selected.</p>
           @endif
@@ -393,16 +393,16 @@
             </div>
           @else
             <p class="text-sm text-on-surface-variant">No social links added.</p>
-          @endif
+      @endif
         </div>
       </div>
 
       @if($user['role'] === 'artist')
-        <div class="flex flex-wrap gap-2 text-xs font-semibold text-primary">
-          <span>{{ number_format($user['designs']) }} designs</span>
-          <span class="text-outline">·</span>
-          <span>{{ number_format($user['portfolio_items']) }} portfolio items</span>
-        </div>
+      <div class="flex flex-wrap gap-2 text-xs font-semibold text-primary">
+        <span>{{ number_format($user['designs']) }} designs</span>
+        <span class="text-outline">·</span>
+        <span>{{ number_format($user['portfolio_items']) }} portfolio items</span>
+      </div>
       @else
         <div class="flex flex-wrap gap-2 text-xs font-semibold text-primary">
           <span>{{ number_format($user['portfolio_items']) }} portfolio items</span>

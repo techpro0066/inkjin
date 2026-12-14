@@ -55,6 +55,10 @@ class BalanceCollection extends Model
         'payment_provider',
         'payment_method',
         'payment_intent_id',
+        'stripe_charge_id',
+        'stripe_funds_status',
+        'stripe_funds_available_at',
+        'stripe_settlement_synced_at',
         'viva_order_code',
         'viva_transaction_id',
         'payment_status',
@@ -73,6 +77,8 @@ class BalanceCollection extends Model
             'expected_payment_date' => 'date',
             'completion_code_entered_at' => 'datetime',
             'paid_at' => 'datetime',
+            'stripe_funds_available_at' => 'datetime',
+            'stripe_settlement_synced_at' => 'datetime',
             'meta' => 'array',
         ];
     }

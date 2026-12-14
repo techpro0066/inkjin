@@ -44,6 +44,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Stripe payout funds availability gate
+    |--------------------------------------------------------------------------
+    |
+    | Bookings created on/after this UTC timestamp require Stripe settlement
+    | funds to be "available" (not just paid) before artist/studio payouts.
+    | Older bookings only use the cancellation-window rule.
+    |
+    */
+    'stripe_payout_funds_gate_enabled_at' => env('STRIPE_PAYOUT_FUNDS_GATE_ENABLED_AT', '2026-12-15 00:00:00'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Bookpay origin (API / form posts from proxied inkjin.com pages)
     |--------------------------------------------------------------------------
     |
