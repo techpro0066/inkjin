@@ -137,6 +137,7 @@
               <th class="text-left px-5 py-3 font-semibold">Location</th>
               <th class="text-left px-5 py-3 font-semibold">Bookings</th>
               <th class="text-left px-5 py-3 font-semibold">Revenue</th>
+              <th class="text-left px-5 py-3 font-semibold" title="Greece time (Europe/Athens)">Last login</th>
               <th class="text-left px-5 py-3 font-semibold">Status</th>
               <th class="text-left px-5 py-3 font-semibold">Actions</th>
             </tr>
@@ -163,6 +164,7 @@
                 <td class="px-5 py-4 text-on-surface-variant">{{ $user['location'] }}</td>
                 <td class="px-5 py-4 font-semibold">{{ number_format($user['bookings']) }}</td>
                 <td class="px-5 py-4 font-semibold">€{{ number_format($user['revenue'], 0) }}</td>
+                <td class="px-5 py-4 text-on-surface-variant whitespace-nowrap">{{ $user['last_login_label'] }}</td>
                 <td class="px-5 py-4">
                   @include('admin.users.partials.status-cell', [
                     'status' => $user['status'],
@@ -204,13 +206,13 @@
                 </td>
               </tr>
               <tr class="detail-row" data-detail-for="{{ $user['id'] }}" style="{{ $expanded ? '' : 'display:none;' }}">
-                <td colspan="8" class="p-0">
+                <td colspan="9" class="p-0">
                   @include('admin.users.partials.detail-panel', ['user' => $user, 'open' => $expanded])
                 </td>
               </tr>
             @empty
               <tr>
-                <td colspan="8" class="px-6 py-12 text-center text-sm text-on-surface-variant">No users found for this filter.</td>
+                <td colspan="9" class="px-6 py-12 text-center text-sm text-on-surface-variant">No users found for this filter.</td>
               </tr>
             @endforelse
           </tbody>
@@ -240,6 +242,7 @@
             </div>
             <div class="flex flex-wrap gap-3 text-xs text-on-surface-variant mt-1">
               <span>Signed up {{ $user['join_date_label'] }}</span>
+              <span>Last login {{ $user['last_login_label'] }}</span>
               <span>{{ $user['location'] }}</span>
               <span>{{ number_format($user['bookings']) }} bookings</span>
               <span>€{{ number_format($user['revenue'], 0) }}</span>

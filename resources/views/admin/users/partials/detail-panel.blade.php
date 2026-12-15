@@ -41,6 +41,10 @@
         <span class="text-sm text-on-surface-variant shrink-0">Phone</span>
         <span class="text-sm font-semibold text-on-surface text-right">{{ $user['phone'] }}</span>
       </div>
+      <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
+        <span class="text-sm text-on-surface-variant shrink-0">Last login</span>
+        <span class="text-sm font-semibold text-on-surface text-right" title="Greece time (Europe/Athens)">{{ $user['last_login_label'] ?? 'Never' }}</span>
+      </div>
       @if(in_array($user['role'], ['artist', 'studio'], true) && $user['username'])
         <div class="flex justify-between py-2 border-b border-outline-variant/10 gap-4">
           <span class="text-sm text-on-surface-variant shrink-0">Username</span>

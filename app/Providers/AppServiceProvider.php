@@ -7,7 +7,10 @@ use App\Models\ChatChannel;
 use App\Models\User;
 use App\Observers\BookingObserver;
 use App\Services\StreamChatService;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -35,6 +38,28 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Booking::observe(BookingObserver::class);
+
+        // Track last login (password, signed links, remember-me restore). Stored in UTC.
+        Event::listen(Login::class, function (Login $event): void {
+            if (! $event->user instanceof User) {
+                return;
+            }
+
+            $now = now();
+
+            try {
+                User::query()
+                    ->whereKey($event->user->getKey())
+                    ->toBase()
+                    ->update(['last_login_at' => $now]);
+                $event->user->setAttribute('last_login_at', $now);
+            } catch (\Throwable $e) {
+                Log::warning('Unable to record last login time', [
+                    'user_id' => $event->user->getKey(),
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
 
         View::composer([
             'layouts.user_dashboard_layout',

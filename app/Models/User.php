@@ -55,6 +55,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'deleted_at' => 'datetime',
             'deactivated_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
             'must_set_password' => 'boolean',
             'on_app' => 'boolean',

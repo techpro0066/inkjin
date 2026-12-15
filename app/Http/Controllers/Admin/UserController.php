@@ -127,6 +127,7 @@ class UserController extends Controller
             fputcsv($out, [
                 'ID',
                 'Join Date',
+                'Last Login (Greece time)',
                 'Name',
                 'Email',
                 'Phone',
@@ -173,6 +174,7 @@ class UserController extends Controller
                     fputcsv($out, [
                         $row['id'],
                         $row['join_date'],
+                        $row['last_login'],
                         $row['name'],
                         $row['email'],
                         $row['phone'],
@@ -574,6 +576,20 @@ class UserController extends Controller
      * @param  array<int, array{bookings:int,revenue:float}>  $bookingStats
      * @return array<string, mixed>
      */
+    /**
+     * Admin-facing timestamps are shown in Greece time (EET/EEST, DST-aware).
+     */
+    private const ADMIN_DISPLAY_TIMEZONE = 'Europe/Athens';
+
+    private function adminDisplayTime(?\DateTimeInterface $time, string $format): string
+    {
+        if ($time === null) {
+            return 'Never';
+        }
+
+        return Carbon::instance($time)->setTimezone(self::ADMIN_DISPLAY_TIMEZONE)->format($format);
+    }
+
     private function mapUserForAdminList(
         User $user,
         array $styleLabels,
@@ -697,6 +713,8 @@ class UserController extends Controller
             'status_key' => $status['key'],
             'join_date' => $user->created_at?->format('Y-m-d') ?? '—',
             'join_date_label' => $user->created_at?->format('M j, Y') ?? '—',
+            'last_login' => $this->adminDisplayTime($user->last_login_at, 'Y-m-d H:i T'),
+            'last_login_label' => $this->adminDisplayTime($user->last_login_at, 'M j, Y g:i A T'),
             'email_verified' => (bool) $user->email_verified_at,
             'on_boarding_complete' => $user->on_boarding === 'yes',
             'onboarding_progress' => $onboardingProgress,
