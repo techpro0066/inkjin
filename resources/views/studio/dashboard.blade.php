@@ -148,7 +148,7 @@
         'qlPublicUrl' => $publicPageUrl ?? '',
         'qlDisplayHost' => $publicPageHost ?? '',
         'qlRows' => $quickLinkRows ?? [],
-        'qlButtonLabel' => 'Open studio page',
+        'qlButtonLabel' => 'Studio Page links',
         'qlButtonClass' => 'btn ghost',
         'qlFallbackUrl' => route('studio.page.about'),
       ])

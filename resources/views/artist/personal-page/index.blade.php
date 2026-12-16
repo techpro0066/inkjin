@@ -221,7 +221,7 @@
         'qlPublicUrl' => $publicPageUrl,
         'qlDisplayHost' => $publicPageHost,
         'qlRows' => $quickLinkRows,
-        'qlButtonLabel' => 'Open my page',
+        'qlButtonLabel' => 'My Page links',
         'qlButtonClass' => 'btn',
       ])
       </div>

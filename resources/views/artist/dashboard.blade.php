@@ -298,7 +298,7 @@
         'qlPublicUrl' => $bookingPageUrl,
         'qlDisplayHost' => $publicPageHost,
         'qlRows' => $quickLinkRows,
-        'qlButtonLabel' => 'Open my page',
+        'qlButtonLabel' => 'My Page links',
         'qlButtonClass' => 'btn ghost',
         'qlFallbackUrl' => route('personal-page.index'),
       ])
