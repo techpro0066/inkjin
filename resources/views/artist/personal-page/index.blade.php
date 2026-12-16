@@ -291,6 +291,7 @@
               <div>
                 <label class="fl" for="dn">Display name <span class="faint" style="font-weight:500">(optional)</span></label>
                 <input class="in" id="dn" name="display_name" value="{{ $displayName }}" maxlength="100">
+                <div id="dnErr" hidden style="margin-top:6px;color:#C62828;font-size:12.5px;font-weight:600">Add a display name, or choose Username.</div>
               </div>
             </div>
             <div class="lbl" style="margin-bottom:8px">Show on my page as</div>
@@ -715,6 +716,11 @@
       return '@' + USERNAME;
     }
     function drawAlias() {
+      var dnErrEl = document.getElementById('dnErr');
+      if (dnErrEl && (sel !== 'display_name' || (dn.value || '').trim() !== '')) {
+        dnErrEl.hidden = true;
+        dn.style.borderColor = '';
+      }
       opts.forEach(function (o) {
         var k = o.dataset.k;
         var on = k === sel;
@@ -1063,6 +1069,16 @@
     }
 
     function saveAbout(andLeave) {
+      // "Display name" chosen for the page: it can't be empty.
+      var dnInput = document.getElementById('dn');
+      var dnErr = document.getElementById('dnErr');
+      if ((document.getElementById('nameAlias') || {}).value === 'display_name' && dnInput && dnInput.value.trim() === '') {
+        if (dnErr) dnErr.hidden = false;
+        dnInput.style.borderColor = '#C62828';
+        dnInput.focus();
+        toast('Add a display name, or choose Username.');
+        return Promise.resolve();
+      }
       var btn = document.getElementById('aboutSaveBtn');
       if (btn) { btn.disabled = true; btn.classList.remove('on'); }
       syncOtherInputs();

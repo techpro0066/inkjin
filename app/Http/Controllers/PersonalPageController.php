@@ -669,6 +669,11 @@ class PersonalPageController extends Controller
         ];
 
         if ($request->has('personal_page_name_alias')) {
+            if ($validated['personal_page_name_alias'] === 'display_name' && trim((string) $userDetail->display_name) === '') {
+                throw ValidationException::withMessages([
+                    'personal_page_name_alias' => ['Add a display name in My Page > About before choosing it for your page.'],
+                ]);
+            }
             $data['personal_page_name_alias'] = $validated['personal_page_name_alias'];
         }
         if ($request->has('display_policies')) {
