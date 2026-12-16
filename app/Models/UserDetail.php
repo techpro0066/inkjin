@@ -145,7 +145,24 @@ class UserDetail extends Model
         'require_consultation' => 'boolean',
         'require_gap_between_consultation_tattoo' => 'boolean',
         'studio_revenue_artist_percent' => 'integer',
+        // 0 = Founding plan, NULL = no plan yet, otherwise plans.id. Not fillable on purpose:
+        // only App\Services\ArtistPlanService changes it.
+        'plan_id' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        // Artists who sign up before the Founding cutoff start on the Founding plan (plan_id = 0).
+        static::creating(function (UserDetail $detail): void {
+            if ($detail->getAttribute('plan_id') !== null || ! $detail->user_id) {
+                return;
+            }
+
+            if (\App\Support\FoundingPlan::isEligible(User::query()->find($detail->user_id))) {
+                $detail->setAttribute('plan_id', \App\Support\FoundingPlan::PLAN_ID);
+            }
+        });
+    }
 
     public const STUDIO_RELATIONSHIP_TYPES = [
         'co_owner',
@@ -669,21 +686,17 @@ class UserDetail extends Model
      */
     public function publicDisplayName(): string
     {
-        $user = $this->relationLoaded('user') ? $this->user : $this->user()->first();
-        $fullName = trim(($user?->first_name ?? '').' '.($user?->last_name ?? ''));
+        // Same rule as the "Show on my page as" choice in My Page > About:
+        // the display name when the artist chose it (and it isn't empty), otherwise the username.
+        // First and last name are never shown on public pages.
         $username = trim((string) ($this->user_name ?? ''));
         $displayName = trim((string) ($this->display_name ?? ''));
-        $alias = in_array($this->personal_page_name_alias, ['full', 'username', 'display_name'], true)
-            ? $this->personal_page_name_alias
-            : 'full';
 
-        return match ($alias) {
-            'username' => $username !== '' ? $username : ($fullName !== '' ? $fullName : 'Artist'),
-            'display_name' => $displayName !== ''
-                ? $displayName
-                : ($fullName !== '' ? $fullName : ($username !== '' ? $username : 'Artist')),
-            default => $fullName !== '' ? $fullName : ($username !== '' ? $username : 'Artist'),
-        };
+        if ($this->personal_page_name_alias === 'display_name' && $displayName !== '') {
+            return $displayName;
+        }
+
+        return $username !== '' ? $username : 'Artist';
     }
 
     /**
