@@ -161,7 +161,7 @@ class RequestsController extends Controller
         $minPrice = (float) ($tattoo->min_price ?? 0);
         $maxPrice = (float) ($tattoo->max_price ?? 0);
         $clientPhone = Auth::user()?->phone_number;
-        $totals = $this->pricing->checkoutTotals($userDetail, $minPrice, $clientPhone);
+        $totals = $this->pricing->checkoutTotals($userDetail, $minPrice, $clientPhone, app(\App\Services\ManagedRequestBookingService::class)->studioIdForRequest($bookingRequest));
         $deposit = (float) $totals['deposit'];
         $minBalance = max(0, $minPrice - $deposit);
         $maxBalance = max(0, $maxPrice - $deposit);
@@ -227,7 +227,7 @@ class RequestsController extends Controller
             return response()->json(['message' => 'Stripe is not configured.'], 500);
         }
 
-        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, Auth::user()?->phone_number);
+        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, Auth::user()?->phone_number, app(\App\Services\ManagedRequestBookingService::class)->studioIdForRequest($bookingRequest));
         $currencyCode = $bookingRequest->currencyCode();
         $amountCents = MoneyCurrency::toStripeAmount((float) $totals['total_due'], $currencyCode);
 

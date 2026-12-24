@@ -179,6 +179,9 @@
     .included-item-remove { flex: 0 0 28px; border: 0; background: transparent; color: #9a8da4; font: inherit; font-size: 22px; cursor: pointer; }
     .included-item-add { border: 0; padding: 0; background: transparent; color: #3e007c; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
     .plan-optional { color: #8f8793; font-weight: 400; }
+    .plan-required { color: #C62828; }
+    .plan-error { margin: 6px 0 0; color: #C62828; font-size: 12.5px; font-weight: 600; }
+    .plans-page .is-invalid { border-color: #C62828 !important; }
     .feature-add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 14px; }
     .feature-add-button { min-width: 82px; height: 48px; padding: 0 18px; border: 1px solid #ddd2e3; border-radius: 12px; background: #fff; color: #1d1a21; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
     .feature-add-button:disabled { cursor: wait; opacity: .65; }
@@ -191,9 +194,34 @@
     .plans-savebar span { flex: 1; color: #7a7280; font-size: 13px; }
     .plans-savebar button { border-radius: 10px; padding: 10px 18px; background: #3e007c; font-size: 14px; }
     @media (max-width: 1023px) { .plans-page { padding: 20px; } .plans-savebar { left: 0; padding: 12px 20px; } }
-    @media (max-width: 1150px) { .plans-grid { grid-template-columns: 1fr; } .plan-preview { position: static; } }
+    /* Save toast — same design as the artist dashboard toasts (.mp-toast). */
+    .mp-toast {
+      position: fixed; top: 22px; right: 24px; z-index: 400; display: flex; gap: 10px; align-items: center;
+      padding: 12px 18px; border-radius: 10px; background: #1A1A1A; color: #fff; font-size: 14px; font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0,0,0,.22); opacity: 0; transform: translateX(calc(100% + 40px));
+      transition: opacity .25s, transform .35s; pointer-events: none;
+    }
+    .mp-toast.show { opacity: 1; transform: none; pointer-events: auto; }
+    .mp-toast .material-symbols-outlined { color: #3DD68C; font-size: 20px; }
+    @media (max-width: 1023px) { .mp-toast { left: 16px; right: 16px; top: 74px; } }
+
+    /* Rows: spacing lives on the row, not on the fields inside it. */
+    .plan-row { margin-bottom: 16px; }
+    .plan-row:last-child { margin-bottom: 0; }
+    .plan-row > .plan-field { margin-bottom: 0; }
+    /* Never let wide children (prices table) stretch the form past the viewport. */
+    .plans-form, .plan-section, .plan-prices-wrap { min-width: 0; max-width: 100%; }
+    @media (max-width: 1150px) { .plans-grid { grid-template-columns: minmax(0, 1fr); } .plan-preview { position: static; } }
+    @media (max-width: 1023px) { .plans-page { padding: 4px 0 110px; } }
     @media (max-width: 800px) { .plan-features { grid-template-columns: 1fr; } }
-    @media (max-width: 520px) { .plans-page { padding: 16px; } .plan-section { padding: 16px; } .plan-row { grid-template-columns: 1fr; gap: 0; } .plan-features { grid-template-columns: 1fr; } .plans-heading h1 { font-size: 26px; } }
+    @media (max-width: 520px) {
+      .plan-section { padding: 16px; }
+      .plan-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .plan-features { grid-template-columns: 1fr; }
+      .plans-heading h1 { font-size: 26px; }
+      .plan-tab { flex: 1 1 auto; }
+      .commission-control { width: 100%; max-width: 176px; }
+    }
   </style>
 @endsection
 
@@ -220,8 +248,8 @@
             <p class="plan-help" id="statusHelp">Live. People who can see it can choose it.</p>
           </div>
           <div class="plan-field">
-            <label class="plan-label" for="planName">Name</label>
-            <input class="plan-input" id="planName" type="text" value="Pro" data-field="name">
+            <label class="plan-label" for="planName">Name <span class="plan-required">*</span></label>
+            <input class="plan-input" id="planName" type="text" value="" data-field="name" placeholder="e.g. Pro">
           </div>
           <div class="plan-row">
             <div class="plan-field">
@@ -241,7 +269,7 @@
           </div>
           <div class="plan-field">
             <label class="plan-label" for="planBadge">Badge (optional)</label>
-            <input class="plan-input" id="planBadge" type="text" value="RECOMMENDED" data-field="badge" placeholder="RECOMMENDED">
+            <input class="plan-input" id="planBadge" type="text" value="" data-field="badge" placeholder="e.g. RECOMMENDED">
           </div>
         </section>
 
@@ -255,11 +283,11 @@
                 <tbody id="priceRows"></tbody>
               </table>
             </div>
-            <p class="plan-help">Set the euro price; other currencies are converted and rounded. You can override any price. Yearly is 20% less. Use 0 for a free plan.</p>
+            <p class="plan-help">Set the euro price; other currencies are converted and rounded. You can override any price. Yearly is 30% less. Use 0 for a free plan.</p>
           </div>
           <div class="plan-row">
             <div class="plan-field">
-              <label class="plan-label" for="commission">Commission per booking</label>
+              <label class="plan-label" for="commission">Commission per booking <span class="plan-required">*</span></label>
               <div class="commission-control">
                 <input class="plan-input" id="commission" type="number" min="0" step="0.1" value="6" data-field="commission" aria-describedby="commissionUnit">
                 <span id="commissionUnit" aria-hidden="true">%</span>
@@ -295,17 +323,15 @@
         <section class="plan-section">
           <h2>Free trial</h2>
           <div class="plan-field">
-            <label class="plan-label" for="trialDays">Days</label>
+            <label class="plan-label" for="trialDays">Days <span class="plan-required">*</span></label>
             <input class="plan-input" id="trialDays" type="number" min="0" value="0" data-field="trialDays" style="max-width: 160px">
             <p class="plan-help">0 means no trial. No card is needed to start.</p>
           </div>
           <fieldset class="plan-field plan-choice-group" id="trialFallbackField" hidden>
             <legend class="plan-label">If they don't upgrade, move them to</legend>
-            <div class="plan-radio">
-              <label><input type="radio" name="trialFallback" value="Previous plan"><span>The plan they had before</span></label>
-              <label><input type="radio" name="trialFallback" value="Founding"><span>Founding</span></label>
-              <label><input type="radio" name="trialFallback" value="Standard"><span>Standard</span></label>
-            </div>
+            {{-- Options are built from saved plans (same audience) in renderPlanChoices(). --}}
+            <div class="plan-radio" id="trialFallbackOptions"></div>
+            <p class="plan-help" id="trialFallbackHelp" hidden></p>
           </fieldset>
         </section>
 
@@ -316,12 +342,11 @@
             <input class="plan-input" id="cutoffDate" type="date" data-field="cutoffDate" style="max-width: 220px">
             <p class="plan-help">No cutoff date set.</p>
           </div>
-          <div class="plan-field">
-            <label class="plan-label" for="afterCutoff">After the cutoff, new sign-ups start on</label>
-            <select class="plan-select" id="afterCutoff" data-field="afterCutoff">
-              <option>Standard</option><option>Pro</option><option>Studio Standard</option><option>Studio Pro</option><option>Previous plan</option>
-            </select>
-            <p class="plan-help">Accounts already on this plan keep it.</p>
+          <div class="plan-field" id="afterCutoffField" hidden>
+            <label class="plan-label" for="afterCutoff">After the cutoff, new sign-ups start on <span class="plan-required">*</span></label>
+            {{-- Options are built from saved plans (same audience) in renderPlanChoices(). --}}
+            <select class="plan-select" id="afterCutoff" data-field="afterCutoff"></select>
+            <p class="plan-help" id="afterCutoffHelp">Accounts already on this plan keep it.</p>
           </div>
         </section>
 
@@ -336,7 +361,7 @@
           </div>
           <div id="cardCopy">
             <div class="plan-field">
-              <label class="plan-label" for="tagline">Tagline</label>
+              <label class="plan-label" for="tagline">Tagline <span class="plan-required">*</span></label>
               <input class="plan-input" id="tagline" type="text" value="Everything you need to grow your bookings." data-field="tagline">
             </div>
             <div class="plan-field">
@@ -344,7 +369,7 @@
               <input class="plan-input" id="priceNote" type="text" data-field="priceNote" placeholder="No monthly fee.">
             </div>
             <div class="plan-field">
-              <label class="plan-label" for="listTitle">List title</label>
+              <label class="plan-label" for="listTitle">List title <span class="plan-required">*</span></label>
               <input class="plan-input" id="listTitle" type="text" value="Includes" data-field="listTitle">
             </div>
             <div class="plan-field">
@@ -352,7 +377,7 @@
               <button type="button" class="included-item-add" id="addIncludedItem">+ Add line</button>
             </div>
             <div class="plan-field">
-              <label class="plan-label" for="buttonLabel">Button</label>
+              <label class="plan-label" for="buttonLabel">Button <span class="plan-required">*</span></label>
               <input class="plan-input" id="buttonLabel" type="text" value="Choose Pro" data-field="buttonLabel">
             </div>
             <div class="plan-field">
@@ -377,6 +402,15 @@
               <label class="plan-label" for="trialButton">Trial button (optional)</label>
               <input class="plan-input" id="trialButton" type="text" data-field="trialButton">
             </div>
+          </div>
+        </section>
+
+        <section class="plan-section">
+          <h2>Stripe billing</h2>
+          <div class="plan-field">
+            <label class="plan-label" for="stripeProductId">Stripe product ID <span class="plan-optional">(optional)</span></label>
+            <input class="plan-input" id="stripeProductId" type="text" data-field="stripeProductId" placeholder="prod_…" autocomplete="off" spellcheck="false" maxlength="255">
+            <p class="plan-help">Copy it from Stripe &gt; Product catalog. Monthly and yearly charges for this plan are billed under this product. Use the live ID on the live site and the test ID locally.</p>
           </div>
         </section>
 
@@ -407,6 +441,7 @@
     </div>
   </div>
 </main>
+<div class="mp-toast" id="planToast" role="status" aria-live="polite"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span id="planToastText">Saved</span></div>
 <div class="plans-savebar">
   <span id="designState">No changes</span>
   <button type="button" id="saveDesign">Save</button>
@@ -443,8 +478,8 @@
       var activePlan = planOrder.length ? planOrder[0] : 'new';
       if (planOrder.length === 0) {
         plans.new = {
-          id: null, slug: null, name: 'New plan', audience: 'Artist', status: 'Draft', visibility: 'Hidden',
-          badge: 'RECOMMENDED', prices: { EUR: 0 }, commission: 6, bookingFee: '0', includedArtists: null,
+          id: null, slug: null, name: '', audience: 'Artist', status: 'Draft', visibility: 'Public',
+          badge: '', prices: { EUR: 0 }, commission: 6, bookingFee: '0', includedArtists: null,
           extraArtist: null, trialDays: 0, trialFallback: 'Previous plan', cutoffDate: '',
           afterCutoff: '', layout: 'card', tagline: '', priceNote: '', listTitle: 'Includes',
           includedItems: '', buttonLabel: '', buttonNote: '', termsIntro: '', termsList: '',
@@ -508,12 +543,16 @@
       }
 
       function renderTabs() {
-        tabs.innerHTML = planOrder.map(function (key) {
+        // Include unsaved drafts so the plan being edited always has a tab.
+        var tabKeys = planOrder.concat(Object.keys(plans).filter(function (key) {
+          return planOrder.indexOf(key) === -1;
+        }));
+        tabs.innerHTML = tabKeys.map(function (key) {
           var plan = plans[key];
           var dotClass = plan.status === 'Off' ? ' off' : (plan.status === 'Draft' ? ' draft' : '');
           var audience = plan.audience === 'Studio' ? 'Studios' : 'Artists';
           return '<button type="button" class="plan-tab' + (key === activePlan ? ' active' : '') + '" data-plan="' + escapeHtml(key) + '">' +
-            escapeHtml(plan.name) + '<small><i class="plan-dot' + dotClass + '"></i>' + escapeHtml(plan.status) + ' · ' + audience + ' · ' + (Number(plan.count) || 0) + '</small></button>';
+            escapeHtml(plan.name || 'New plan') + '<small><i class="plan-dot' + dotClass + '"></i>' + escapeHtml(plan.status) + ' · ' + audience + ' · ' + (Number(plan.count) || 0) + '</small></button>';
         }).join('') + '<button type="button" class="plan-tab add" id="addPlan">+ New plan</button>';
       }
 
@@ -571,7 +610,7 @@
         var plan = plans[activePlan];
         document.getElementById('priceRows').innerHTML = currencies.map(function (currency) {
           var monthly = amountFor(plan, currency);
-          var yearly = Math.round(monthly * 12 * 0.8 * 100) / 100;
+          var yearly = Math.round(monthly * 12 * 0.7 * 100) / 100;
           var isBase = currency === 'EUR';
           var isCustom = !isBase && plan.prices[currency] !== undefined && plan.prices[currency] !== '';
           var source = isBase
@@ -596,7 +635,7 @@
                 rowInput.value = amountFor(plan, rowCurrency);
               }
               var amount = Number(rowInput.value) || 0;
-              row.querySelector('.yearly').textContent = money(Math.round(amount * 12 * 0.8 * 100) / 100, rowCurrency);
+              row.querySelector('.yearly').textContent = money(Math.round(amount * 12 * 0.7 * 100) / 100, rowCurrency);
               if (rowCurrency === currency && rowCurrency !== 'EUR') {
                 row.querySelector('.price-source').classList.add('custom');
                 row.querySelector('.price-source').innerHTML = 'Set by you <button type="button" data-reset="' + rowCurrency + '">Reset</button>';
@@ -642,20 +681,68 @@
         if (field) field.value = value == null ? '' : value;
       }
 
+      var PREVIOUS_PLAN = 'Previous plan';
+      var choicesAudience = null;
+
+      // Saved plans (other than this one) for the same audience: Artists or Studios.
+      function otherPlansFor(plan) {
+        return planOrder.map(function (key) { return plans[key]; }).filter(function (other) {
+          return other && other.id
+            && String(other.id) !== String(plan.id || '')
+            && (other.audience || 'Artist') === (plan.audience || 'Artist');
+        });
+      }
+
+      // Build "If they don't upgrade…" radios and "After the cutoff…" select from admin-created plans.
+      function renderPlanChoices(plan) {
+        var others = otherPlansFor(plan);
+        var otherIds = others.map(function (other) { return String(other.id); });
+        var audienceLabel = plan.audience === 'Studio' ? 'studios' : 'artists';
+
+        if (plan.trialFallback !== PREVIOUS_PLAN && otherIds.indexOf(String(plan.trialFallback)) === -1) {
+          plan.trialFallback = PREVIOUS_PLAN;
+        }
+        if (otherIds.indexOf(String(plan.afterCutoff)) === -1) {
+          plan.afterCutoff = '';
+        }
+
+        document.getElementById('trialFallbackOptions').innerHTML =
+          '<label><input type="radio" name="trialFallback" value="' + PREVIOUS_PLAN + '"><span>The plan they had before</span></label>' +
+          others.map(function (other) {
+            return '<label><input type="radio" name="trialFallback" value="' + escapeHtml(other.id) + '"><span>' + escapeHtml(other.name || 'Untitled plan') + '</span></label>';
+          }).join('');
+        selectValue('trialFallback', String(plan.trialFallback));
+
+        var fallbackHelp = document.getElementById('trialFallbackHelp');
+        fallbackHelp.hidden = others.length > 0;
+        fallbackHelp.textContent = 'No other plans for ' + audienceLabel + ' yet. Save another plan to choose it here.';
+
+        var select = document.getElementById('afterCutoff');
+        select.innerHTML = '<option value="">' + (others.length ? 'Select a plan' : 'No other plans for ' + audienceLabel + ' yet') + '</option>' +
+          others.map(function (other) {
+            return '<option value="' + escapeHtml(other.id) + '">' + escapeHtml(other.name || 'Untitled plan') + '</option>';
+          }).join('');
+        select.value = String(plan.afterCutoff || '');
+
+        choicesAudience = plan.audience;
+      }
+
       function loadPlan() {
         var plan = plans[activePlan];
+        clearFieldErrors();
+        renderPlanChoices(plan);
         ['status', 'audience', 'visibility', 'bookingFee', 'layout'].forEach(function (key) {
           selectValue(key, plan[key] || ({ status: 'On', audience: 'Artist', visibility: 'Public', bookingFee: '0', layout: 'card' }[key]));
         });
-        selectValue('trialFallback', plan.trialFallback || 'Previous plan');
-        ['name', 'badge', 'commission', 'includedArtists', 'extraArtist', 'trialDays', 'cutoffDate', 'afterCutoff', 'tagline', 'priceNote', 'listTitle', 'buttonLabel', 'buttonNote', 'termsIntro', 'termsList', 'termsNote', 'trialButton'].forEach(function (key) {
-          setField(({ name: 'planName', badge: 'planBadge', commission: 'commission', includedArtists: 'includedArtists', extraArtist: 'extraArtist', trialDays: 'trialDays', cutoffDate: 'cutoffDate', afterCutoff: 'afterCutoff', tagline: 'tagline', priceNote: 'priceNote', listTitle: 'listTitle', buttonLabel: 'buttonLabel', buttonNote: 'buttonNote', termsIntro: 'termsIntro', termsList: 'termsList', termsNote: 'termsNote', trialButton: 'trialButton' })[key], plan[key]);
+        ['name', 'badge', 'commission', 'includedArtists', 'extraArtist', 'trialDays', 'cutoffDate', 'afterCutoff', 'tagline', 'priceNote', 'listTitle', 'buttonLabel', 'buttonNote', 'termsIntro', 'termsList', 'termsNote', 'trialButton', 'stripeProductId'].forEach(function (key) {
+          setField(({ name: 'planName', badge: 'planBadge', commission: 'commission', includedArtists: 'includedArtists', extraArtist: 'extraArtist', trialDays: 'trialDays', cutoffDate: 'cutoffDate', afterCutoff: 'afterCutoff', tagline: 'tagline', priceNote: 'priceNote', listTitle: 'listTitle', buttonLabel: 'buttonLabel', buttonNote: 'buttonNote', termsIntro: 'termsIntro', termsList: 'termsList', termsNote: 'termsNote', trialButton: 'trialButton', stripeProductId: 'stripeProductId' })[key], plan[key]);
         });
         renderIncludedItems((plan.includedItems || '').split('\n').filter(Boolean));
         document.getElementById('studioSection').hidden = plan.audience !== 'Studio';
         document.getElementById('cardCopy').hidden = plan.layout === 'terms';
         document.getElementById('termsCopy').hidden = plan.layout !== 'terms';
         document.getElementById('trialFallbackField').hidden = !(Number(plan.trialDays) > 0);
+        document.getElementById('afterCutoffField').hidden = !plan.cutoffDate;
         document.getElementById('statusHelp').textContent = plan.status === 'On' ? 'Live. People who can see it can choose it.' : (plan.status === 'Off' ? 'No one new can choose it. The ' + plan.count + ' accounts on it keep it.' : '');
         renderTabs();
         renderPrices();
@@ -759,14 +846,14 @@
           visibility: plan.visibility,
           badge: plan.badge || null,
           prices: prices,
-          commission: Number(plan.commission) || 0,
+          commission: String(plan.commission == null ? '' : plan.commission).trim() === '' ? null : Number(plan.commission),
           bookingFee: plan.bookingFee || '0',
           includedArtists: plan.includedArtists === '' || plan.includedArtists == null ? null : Number(plan.includedArtists),
           extraArtist: plan.extraArtist === '' || plan.extraArtist == null ? null : Number(plan.extraArtist),
-          trialDays: Number(plan.trialDays) || 0,
+          trialDays: String(plan.trialDays == null ? '' : plan.trialDays).trim() === '' ? null : Number(plan.trialDays),
           trialFallback: plan.trialFallback || null,
           cutoffDate: plan.cutoffDate || null,
-          afterCutoff: plan.afterCutoff || null,
+          afterCutoff: plan.cutoffDate ? (plan.afterCutoff || null) : null,
           layout: plan.layout,
           tagline: plan.tagline || null,
           priceNote: plan.priceNote || null,
@@ -778,13 +865,100 @@
           terms: terms,
           termsNote: plan.termsNote || null,
           trialButton: plan.trialButton || null,
+          stripeProductId: (plan.stripeProductId || '').trim() || null,
           features: plan.features
         };
+      }
+
+      // Required fields: payload key → input id. Card-copy fields only apply to the "Price card" look.
+      var requiredFields = {
+        name: { input: 'planName', label: 'Name' },
+        commission: { input: 'commission', label: 'Commission' },
+        trialDays: { input: 'trialDays', label: 'Free trial days' },
+        tagline: { input: 'tagline', label: 'Tagline', cardOnly: true },
+        listTitle: { input: 'listTitle', label: 'List title', cardOnly: true },
+        buttonLabel: { input: 'buttonLabel', label: 'Button', cardOnly: true },
+        afterCutoff: { input: 'afterCutoff', label: 'Plan after the cutoff', whenCutoff: true }
+      };
+
+      function clearFieldErrors() {
+        form.querySelectorAll('.plan-error').forEach(function (el) { el.remove(); });
+        form.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+      }
+
+      function clearFieldError(input) {
+        input.classList.remove('is-invalid');
+        var field = input.closest('.plan-field');
+        var error = field ? field.querySelector('.plan-error[data-error-for="' + input.id + '"]') : null;
+        if (error) error.remove();
+      }
+
+      function showFieldError(inputId, message) {
+        var input = document.getElementById(inputId);
+        if (!input) return;
+        input.classList.add('is-invalid');
+        var anchor = input.closest('.commission-control') || input;
+        var existing = anchor.parentNode.querySelector('.plan-error[data-error-for="' + inputId + '"]');
+        if (existing) {
+          existing.textContent = message;
+          return;
+        }
+        var error = document.createElement('p');
+        error.className = 'plan-error';
+        error.dataset.errorFor = inputId;
+        error.textContent = message;
+        anchor.insertAdjacentElement('afterend', error);
+      }
+
+      function validatePlan(plan) {
+        var errors = {};
+        Object.keys(requiredFields).forEach(function (key) {
+          var config = requiredFields[key];
+          if (config.cardOnly && plan.layout === 'terms') return;
+          if (config.whenCutoff && !plan.cutoffDate) return;
+          if (String(plan[key] == null ? '' : plan[key]).trim() === '') {
+            errors[key] = config.label + ' is required.';
+          }
+        });
+        return errors;
+      }
+
+      function focusFirstError() {
+        var first = form.querySelector('.is-invalid');
+        if (first) {
+          first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          first.focus({ preventScroll: true });
+        }
+      }
+
+      form.addEventListener('input', function (event) {
+        if (event.target.classList && event.target.classList.contains('is-invalid')) {
+          clearFieldError(event.target);
+        }
+      });
+
+      var toastTimer = null;
+      function showToast(message) {
+        var toast = document.getElementById('planToast');
+        document.getElementById('planToastText').textContent = message || 'Saved';
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2600);
       }
 
       function savePlan() {
         readForm();
         var plan = plans[activePlan];
+        clearFieldErrors();
+        var errors = validatePlan(plan);
+        if (Object.keys(errors).length) {
+          Object.keys(errors).forEach(function (key) {
+            showFieldError(requiredFields[key].input, errors[key]);
+          });
+          focusFirstError();
+          state.textContent = 'Please fill in the required fields.';
+          return;
+        }
         var isNew = !plan.id;
         var button = document.getElementById('saveDesign');
         button.disabled = true;
@@ -801,6 +975,13 @@
         }).then(function (response) {
           return response.json().then(function (body) {
             if (!response.ok) {
+              if (body.errors) {
+                Object.keys(body.errors).forEach(function (key) {
+                  if (requiredFields[key]) showFieldError(requiredFields[key].input, body.errors[key][0]);
+                  else if (key === 'stripeProductId') showFieldError('stripeProductId', body.errors[key][0]);
+                });
+                focusFirstError();
+              }
               var validationMessage = body.errors ? Object.keys(body.errors).map(function (key) {
                 return body.errors[key][0];
               })[0] : null;
@@ -820,6 +1001,7 @@
           plans[activePlan] = body.plan;
           loadPlan();
           state.textContent = 'Saved';
+          showToast(isNew ? 'Plan created successfully.' : 'Plan updated successfully.');
         }).catch(function (error) {
           state.textContent = 'Save failed: ' + error.message;
         }).finally(function () {
@@ -829,11 +1011,16 @@
 
       function markChanged() {
         readForm();
+        // Switching Artists ↔ Studios changes which plans can be picked.
+        if (plans[activePlan].audience !== choicesAudience) {
+          renderPlanChoices(plans[activePlan]);
+        }
         state.textContent = 'Unsaved changes';
         document.getElementById('studioSection').hidden = plans[activePlan].audience !== 'Studio';
         document.getElementById('cardCopy').hidden = plans[activePlan].layout === 'terms';
         document.getElementById('termsCopy').hidden = plans[activePlan].layout !== 'terms';
         document.getElementById('trialFallbackField').hidden = !(Number(plans[activePlan].trialDays) > 0);
+        document.getElementById('afterCutoffField').hidden = !plans[activePlan].cutoffDate;
         document.getElementById('statusHelp').textContent = plans[activePlan].status === 'On' ? 'Live. People who can see it can choose it.' : (plans[activePlan].status === 'Off' ? 'No one new can choose it. The ' + plans[activePlan].count + ' accounts on it keep it.' : '');
         renderTabs();
         renderPreview();
@@ -851,7 +1038,7 @@
             return;
           }
           var key = 'new-' + Date.now();
-          plans[key] = { name: 'New plan', audience: 'Artist', status: 'Draft', visibility: 'Hidden', badge: 'RECOMMENDED', prices: { EUR: 0 }, commission: 6, bookingFee: '0', trialDays: 0, trialFallback: 'Previous plan', cutoffDate: '', afterCutoff: 'Standard', layout: 'card', tagline: '', priceNote: '', listTitle: 'Includes', includedItems: '', buttonLabel: 'Choose plan', buttonNote: '', features: [], count: 0 };
+          plans[key] = { name: '', audience: 'Artist', status: 'Draft', visibility: 'Public', badge: '', prices: { EUR: 0 }, commission: 6, bookingFee: '0', trialDays: 0, trialFallback: 'Previous plan', cutoffDate: '', afterCutoff: '', layout: 'card', tagline: '', priceNote: '', listTitle: 'Includes', includedItems: '', buttonLabel: 'Choose plan', buttonNote: '', features: [], count: 0 };
           activePlan = key;
           loadPlan();
           state.textContent = 'Unsaved changes';

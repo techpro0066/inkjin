@@ -148,6 +148,10 @@ class UserDetail extends Model
         // 0 = Founding plan, NULL = no plan yet, otherwise plans.id. Not fillable on purpose:
         // only App\Services\ArtistPlanService changes it.
         'plan_id' => 'integer',
+        'billing_subscription_plan_id' => 'integer',
+        'billing_current_period_end' => 'datetime',
+        'billing_cancel_at_period_end' => 'boolean',
+        'billing_payment_failed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -697,6 +701,26 @@ class UserDetail extends Model
         }
 
         return $username !== '' ? $username : 'Artist';
+    }
+
+    /** Is the public name the username (not the display name)? See {@see publicDisplayName()}. */
+    public function publicNameIsUsername(): bool
+    {
+        $username = trim((string) ($this->user_name ?? ''));
+        $displayName = trim((string) ($this->display_name ?? ''));
+
+        return $username !== '' && ! ($this->personal_page_name_alias === 'display_name' && $displayName !== '');
+    }
+
+    /**
+     * The name as shown on public pages: "@username" when the artist shows their username,
+     * otherwise their display name.
+     */
+    public function publicPageName(): string
+    {
+        return $this->publicNameIsUsername()
+            ? '@'.trim((string) $this->user_name)
+            : $this->publicDisplayName();
     }
 
     /**

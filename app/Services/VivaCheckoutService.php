@@ -50,7 +50,7 @@ class VivaCheckoutService
             throw new RuntimeException('IRIS payment is not available for this checkout.');
         }
 
-        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $client->phone_number);
+        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $client->phone_number, app(ManagedRequestBookingService::class)->studioIdForRequest($bookingRequest));
         $amountCents = (int) round($totals['total_due'] * 100);
 
         if ($amountCents < 30) {
@@ -114,7 +114,7 @@ class VivaCheckoutService
             throw new RuntimeException('IRIS payment is not available for this checkout.');
         }
 
-        $totals = $this->pricing->checkoutTotals($userDetail, $customRequest->checkoutPriceAmount(), $client->phone_number);
+        $totals = $this->pricing->checkoutTotals($userDetail, $customRequest->checkoutPriceAmount(), $client->phone_number, app(CustomRequestBookingService::class)->studioIdForCustomRequest($customRequest));
         $amountCents = (int) round($totals['total_due'] * 100);
 
         if ($amountCents < 30) {

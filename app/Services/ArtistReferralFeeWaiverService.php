@@ -41,13 +41,14 @@ class ArtistReferralFeeWaiverService
      */
     public function waiveBookingFee(array $bookingFee): array
     {
-        return [
+        // Keep the plan / model / rate so the booking still records which terms applied.
+        return array_merge($bookingFee, [
             'base_fee' => 0.0,
             'fee_type' => (string) ($bookingFee['fee_type'] ?? 'client'),
             'client_fee' => 0.0,
             'artist_fee' => 0.0,
             'referral_fee_waived' => true,
-        ];
+        ]);
     }
 
     public function wasFeeWaivedForBooking(Booking $booking): bool
@@ -67,8 +68,14 @@ class ArtistReferralFeeWaiverService
             return 0.0;
         }
 
+        // Fee terms saved on the booking: what was agreed then, whatever the plan or settings are now.
+        if ($booking->fee_model !== null) {
+            return $booking->fee_waived ? 0.0 : (float) $booking->fee_artist_amount;
+        }
+
+        // Booked before fee snapshots: worked out as before, from the artist's current settings.
         return (float) app(BookingCheckoutPricingService::class)
-            ->resolveBookingFeeWithoutReferralWaiver($userDetail)['artist_fee'];
+            ->resolveBookingFeeWithoutReferralWaiver($userDetail, (float) ($booking->deposit_amount ?? 0))['artist_fee'];
     }
 
     /**

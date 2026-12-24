@@ -15,6 +15,9 @@ use Illuminate\Contracts\View\View;
 
 class PlansController extends Controller
 {
+    /** Trial fallback value meaning "the plan they had before the trial". */
+    private const PREVIOUS_PLAN = 'Previous plan';
+
     private const CURRENCIES = ['EUR', 'CAD', 'CHF', 'CZK', 'DKK', 'GBP', 'HUF', 'NOK', 'PLN', 'RON', 'SEK', 'USD'];
 
     public function index(): View
@@ -52,7 +55,7 @@ class PlansController extends Controller
 
     public function update(Request $request, Plan $plan): JsonResponse
     {
-        $data = $this->validatedPlan($request);
+        $data = $this->validatedPlan($request, $plan);
 
         $data['slug'] = $this->uniqueSlug($data['name'], $plan);
         $plan->update($this->attributes($data));
@@ -78,8 +81,16 @@ class PlansController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validatedPlan(Request $request): array
+    private function validatedPlan(Request $request, ?Plan $current = null): array
     {
+        // Whitespace-only counts as empty so "required" rules catch it.
+        foreach (['name', 'tagline', 'listTitle', 'buttonLabel', 'stripeProductId'] as $key) {
+            $value = $request->input($key);
+            if (is_string($value)) {
+                $request->merge([$key => $this->nullableString($value)]);
+            }
+        }
+
         return $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'status' => ['required', Rule::in(['On', 'Off', 'Draft'])],
@@ -93,16 +104,24 @@ class PlansController extends Controller
             'includedArtists' => ['nullable', 'integer', 'min:1'],
             'extraArtist' => ['nullable', 'numeric', 'min:0'],
             'trialDays' => ['required', 'integer', 'min:0', 'max:365'],
-            'trialFallback' => ['nullable', 'string', 'max:120'],
+            'trialFallback' => ['nullable', 'string', 'max:120', function (string $attribute, mixed $value, \Closure $fail) use ($request, $current): void {
+                if ($value !== self::PREVIOUS_PLAN && ! $this->isOtherPlanForAudience($value, $request->input('audience'), $current)) {
+                    $fail('Choose a valid plan to move them to.');
+                }
+            }],
             'cutoffDate' => ['nullable', 'date'],
-            'afterCutoff' => ['nullable', 'string', 'max:120'],
+            'afterCutoff' => ['required_with:cutoffDate', 'nullable', 'string', 'max:120', function (string $attribute, mixed $value, \Closure $fail) use ($request, $current): void {
+                if (! $this->isOtherPlanForAudience($value, $request->input('audience'), $current)) {
+                    $fail('Choose a valid plan for after the cutoff.');
+                }
+            }],
             'layout' => ['required', Rule::in(['card', 'terms'])],
-            'tagline' => ['nullable', 'string', 'max:2000'],
+            'tagline' => ['required_if:layout,card', 'nullable', 'string', 'max:2000'],
             'priceNote' => ['nullable', 'string', 'max:2000'],
-            'listTitle' => ['nullable', 'string', 'max:120'],
+            'listTitle' => ['required_if:layout,card', 'nullable', 'string', 'max:120'],
             'includedItems' => ['array', 'max:100'],
             'includedItems.*' => ['string', 'max:300'],
-            'buttonLabel' => ['nullable', 'string', 'max:120'],
+            'buttonLabel' => ['required_if:layout,card', 'nullable', 'string', 'max:120'],
             'buttonNote' => ['nullable', 'string', 'max:2000'],
             'termsIntro' => ['nullable', 'string', 'max:2000'],
             'terms' => ['array', 'max:100'],
@@ -110,9 +129,39 @@ class PlansController extends Controller
             'terms.*.value' => ['nullable', 'string', 'max:255'],
             'termsNote' => ['nullable', 'string', 'max:2000'],
             'trialButton' => ['nullable', 'string', 'max:120'],
+            'stripeProductId' => ['nullable', 'string', 'max:255', 'regex:/^prod_[A-Za-z0-9]+$/'],
             'features' => ['array', 'max:100'],
             'features.*' => ['string', 'max:120'],
+        ], [
+            'name.required' => 'Name is required.',
+            'commission.required' => 'Commission is required.',
+            'trialDays.required' => 'Free trial days is required.',
+            'tagline.required_if' => 'Tagline is required.',
+            'listTitle.required_if' => 'List title is required.',
+            'buttonLabel.required_if' => 'Button is required.',
+            'afterCutoff.required_with' => 'Plan after the cutoff is required.',
+            'stripeProductId.regex' => 'Stripe product ID starts with prod_ (copy it from Stripe > Product catalog).',
         ]);
+    }
+
+    /**
+     * Trial fallback / cutoff replacement must point to another saved plan (by ID) for the same audience.
+     */
+    private function isOtherPlanForAudience(mixed $planId, mixed $audience, ?Plan $current): bool
+    {
+        if (! is_string($planId) && ! is_int($planId)) {
+            return false;
+        }
+        $planId = (string) $planId;
+        if (! ctype_digit($planId) || ! in_array($audience, ['Artist', 'Studio'], true)) {
+            return false;
+        }
+
+        return Plan::query()
+            ->whereKey((int) $planId)
+            ->where('audience', $audience)
+            ->when($current, fn ($query) => $query->whereKeyNot($current->getKey()))
+            ->exists();
     }
 
     /**
@@ -148,6 +197,7 @@ class PlansController extends Controller
             'terms' => $data['terms'] ?? [],
             'terms_note' => $this->nullableString($data['termsNote'] ?? null),
             'trial_button_label' => $this->nullableString($data['trialButton'] ?? null),
+            'stripe_product_id' => $this->nullableString($data['stripeProductId'] ?? null),
             'features' => $data['features'] ?? [],
         ];
     }

@@ -37,6 +37,7 @@ use App\Http\Controllers\Artist\ChatController as ArtistChatController;
 use App\Http\Controllers\Artist\ClientsController as ArtistClientsController;
 use App\Http\Controllers\Artist\PaymentsController as ArtistPaymentsController;
 use App\Http\Controllers\Artist\ReferEarnController as ArtistReferEarnController;
+use App\Http\Controllers\Artist\PlansController as ArtistPlansController;
 use App\Http\Controllers\Artist\ChangeStudioController;
 use App\Http\Controllers\Artist\StudioSettingsController;
 use App\Http\Controllers\Artist\OtherSettingsController;
@@ -288,13 +289,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/', [\App\Http\Controllers\Studio\AccountController::class, 'updateProfile'])->name('profile.update');
         Route::get('/password', [\App\Http\Controllers\Studio\AccountController::class, 'password'])->name('password');
         Route::get('/studio', [\App\Http\Controllers\Studio\AccountController::class, 'studio'])->name('studio');
-        Route::get('/plans', function (\Illuminate\Http\Request $request) {
-            $createdAt = $request->user()->created_at;
-            $isFounding = $createdAt !== null
-                && $createdAt->lt(\Carbon\Carbon::create(2027, 1, 1));
-
-            return view('studio.account.plans', compact('isFounding'));
-        })->name('plans');
+        Route::get('/plans', [\App\Http\Controllers\Studio\PlansController::class, 'index'])->name('plans');
+        Route::post('/plans/founding', [\App\Http\Controllers\Studio\PlansController::class, 'founding'])
+            ->middleware('throttle:10,1')->name('plans.founding');
+        Route::post('/plans/{plan}/select', [\App\Http\Controllers\Studio\PlansController::class, 'select'])
+            ->whereNumber('plan')->middleware('throttle:10,1')->name('plans.select');
+        Route::post('/plans/billing/card', [\App\Http\Controllers\Studio\PlansController::class, 'card'])
+            ->middleware('throttle:10,1')->name('plans.billing.card');
+        Route::post('/plans/billing/card/confirm', [\App\Http\Controllers\Studio\PlansController::class, 'cardConfirm'])
+            ->middleware('throttle:10,1')->name('plans.billing.card-confirm');
+        Route::get('/plans/billing/card/return', [\App\Http\Controllers\Studio\PlansController::class, 'cardReturn'])
+            ->middleware('throttle:20,1')->name('plans.billing.card-return');
         Route::post('/studio', [\App\Http\Controllers\Studio\AccountController::class, 'updateStudio'])->name('studio.update');
         Route::get('/regional', [\App\Http\Controllers\Studio\AccountController::class, 'regional'])->name('regional');
         Route::post('/regional', [\App\Http\Controllers\Studio\AccountController::class, 'updateRegional'])->name('regional.update');
@@ -305,6 +310,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/onboarding/profile', [OnboardingController::class, 'profile'])->name('onboarding.profile');
     Route::get('/onboarding/styles-social', [OnboardingController::class, 'stylesSocial'])->name('onboarding.styles-social');
     Route::get('/onboarding/studio', [OnboardingController::class, 'studio'])->name('onboarding.studio');
+    Route::get('/onboarding/studio/search', [OnboardingController::class, 'searchStudios'])
+        ->middleware('throttle:60,1')
+        ->name('onboarding.studio.search');
     Route::get('/onboarding/preferences', [OnboardingController::class, 'preferences'])->name('onboarding.preferences');
     Route::get('/onboarding/calendar', [OnboardingController::class, 'calendar'])->name('onboarding.calendar');
     Route::get('/onboarding/payment', [OnboardingController::class, 'payment'])->name('onboarding.payment');
@@ -598,13 +606,23 @@ Route::middleware(['auth', 'verified', 'onboarding', 'artist'])->prefix('artist'
 
     Route::get('/settings/studio', [StudioSettingsController::class, 'show'])->name('settings.studio');
 
-    Route::get('/settings/plans', function (\Illuminate\Http\Request $request) {
-        $createdAt = $request->user()->created_at;
-        $isFounding = $createdAt !== null
-            && $createdAt->lt(\Carbon\Carbon::create(2027, 1, 1));
-
-        return view('artist.settings.plans', compact('isFounding'));
-    })->name('settings.plans');
+    Route::get('/settings/plans', [ArtistPlansController::class, 'index'])->name('settings.plans');
+    Route::post('/settings/plans/founding', [ArtistPlansController::class, 'founding'])
+        ->middleware('throttle:10,1')
+        ->name('settings.plans.founding');
+    Route::post('/settings/plans/{plan}/select', [ArtistPlansController::class, 'select'])
+        ->whereNumber('plan')
+        ->middleware('throttle:10,1')
+        ->name('settings.plans.select');
+    Route::post('/settings/plans/billing/card', [ArtistPlansController::class, 'card'])
+        ->middleware('throttle:10,1')
+        ->name('settings.plans.billing.card');
+    Route::post('/settings/plans/billing/card/confirm', [ArtistPlansController::class, 'cardConfirm'])
+        ->middleware('throttle:10,1')
+        ->name('settings.plans.billing.card-confirm');
+    Route::get('/settings/plans/billing/card/return', [ArtistPlansController::class, 'cardReturn'])
+        ->middleware('throttle:20,1')
+        ->name('settings.plans.billing.card-return');
 
     Route::get('/settings/studio/change', [ChangeStudioController::class, 'show'])->name('settings.studio.change');
     Route::get('/settings/studio/change/search', [ChangeStudioController::class, 'search'])->name('settings.studio.change.search');
@@ -921,6 +939,7 @@ Route::get('/api/public/booking/payment/viva/status', [InkJinController::class, 
 Route::post('/api/public/confirm-booking-payment', [InkJinController::class, 'confirmBookingAfterPayment'])->name('public.booking.payment.confirm');
 Route::get('/webhooks/viva', [\App\Http\Controllers\Webhooks\VivaWebhookController::class, 'verify'])->name('webhooks.viva.verify');
 Route::post('/webhooks/viva', [\App\Http\Controllers\Webhooks\VivaWebhookController::class, 'handle'])->name('webhooks.viva');
+Route::post('/webhooks/stripe-billing', [\App\Http\Controllers\Webhooks\StripeBillingWebhookController::class, 'handle'])->name('webhooks.stripe-billing');
 Route::post('/webhooks/stream-chat', [\App\Http\Controllers\Webhooks\StreamChatWebhookController::class, 'handle'])
     ->name('webhooks.stream-chat');
 Route::get('/viva/success', [VivaReturnController::class, 'success'])->name('viva.success');

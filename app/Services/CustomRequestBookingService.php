@@ -134,7 +134,7 @@ class CustomRequestBookingService
 
         $quotePrice = $customRequest->checkoutPriceAmount();
         $clientPhone = $customRequest->user?->phone_number;
-        $totals = $this->pricing->checkoutTotals($userDetail, $quotePrice, $clientPhone);
+        $totals = $this->pricing->checkoutTotals($userDetail, $quotePrice, $clientPhone, $this->studioIdForCustomRequest($customRequest));
         $processingFee = app(StripeProcessingFeeService::class)
             ->amountForPaymentIntent($intent);
         $guestSpotConsumed = $this->consumeGuestSpotForPayment($customRequest);
@@ -165,6 +165,7 @@ class CustomRequestBookingService
             'payment_status' => 'paid',
             'deposit_amount' => $totals['deposit'],
             'platform_fee' => $totals['platform_fee'],
+            ...$totals['fee_snapshot'],
             'processing_fee' => $processingFee,
             'tax_amount' => $totals['tax_amount'],
             'tax_rate' => $totals['tax_rate'],
@@ -275,7 +276,7 @@ class CustomRequestBookingService
 
         $quotePrice = $customRequest->checkoutPriceAmount();
         $clientPhone = $customRequest->user?->phone_number;
-        $totals = $this->pricing->checkoutTotals($userDetail, $quotePrice, $clientPhone);
+        $totals = $this->pricing->checkoutTotals($userDetail, $quotePrice, $clientPhone, $this->studioIdForCustomRequest($customRequest));
         $guestSpotConsumed = $this->consumeGuestSpotForPayment($customRequest);
         $studioRequest = $this->linkedStudioRequest($customRequest);
         $tattooDetails = $this->customTattooDetailsPayload($customRequest, $guestSpotConsumed, $studioRequest);
@@ -307,6 +308,7 @@ class CustomRequestBookingService
             'payment_status' => 'paid',
             'deposit_amount' => $totals['deposit'],
             'platform_fee' => $totals['platform_fee'],
+            ...$totals['fee_snapshot'],
             'tax_amount' => $totals['tax_amount'],
             'tax_rate' => $totals['tax_rate'],
             'tax_country' => $totals['tax_country'],
@@ -364,6 +366,37 @@ class CustomRequestBookingService
 
         $this->linkStudioRequestToBooking($customRequest, $booking, $studioRequest);
         app(StreamChatService::class)->attachCustomRequestChannel($customRequest, $booking);
+    }
+
+    /**
+     * studios.id the custom request's booking happens at, in the same order the booking's
+     * studio_id is set: the studio page request, then the studio the client picked, then the guest
+     * spot's studio. Used before payment, so the fee follows that studio's plan.
+     */
+    public function studioIdForCustomRequest(CustomRequest $customRequest): ?int
+    {
+        $studioRequest = $this->linkedStudioRequest($customRequest);
+        if ($studioRequest?->studio_id) {
+            return (int) $studioRequest->studio_id;
+        }
+
+        if ($customRequest->selectedStudioId()) {
+            $studiosTableId = \App\Support\ArtistStudioChoices::resolveStudiosTableIdFromPayload(
+                (int) $customRequest->artist_id,
+                ['questions_answers' => is_array($customRequest->questions_answers) ? $customRequest->questions_answers : []]
+            );
+            if ($studiosTableId) {
+                return (int) $studiosTableId;
+            }
+        }
+
+        if ($customRequest->isGuestRequest()) {
+            $spotStudio = (int) ($customRequest->guestSpot()->value('studio_id') ?? 0);
+
+            return $spotStudio > 0 ? $spotStudio : null;
+        }
+
+        return null;
     }
 
     private function linkedStudioRequest(CustomRequest $customRequest): ?StudioRequest

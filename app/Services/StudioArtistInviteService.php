@@ -17,6 +17,9 @@ use Throwable;
 
 class StudioArtistInviteService
 {
+    /** The extra-artist charge taken by the last send() (NULL: none). */
+    public ?array $lastCharge = null;
+
     public function __construct(
         private readonly StudioArtistLimit $artistLimit,
     ) {
@@ -113,12 +116,11 @@ class StudioArtistInviteService
                 ]);
             }
 
-            $this->artistLimit->ensureCanLink(
-                (int) $studio->id,
-                $user?->id,
-                'identifier',
-            );
         }
+
+        // Adding an artist: refused if the plan doesn't allow it; above the included number on a
+        // paid plan the extra artist is charged now (nothing is sent if the payment fails).
+        $this->lastCharge = app(PlanBillingService::class)->reserveExtraArtist($studio, $user?->id, $email, 'identifier');
 
         $payoutMode = ($terms['payout_mode'] ?? 'split') === 'direct' ? 'direct' : 'split';
         $relationship = in_array($terms['relationship'] ?? null, UserStudio::RELATIONSHIP_TYPES, true)
@@ -173,11 +175,8 @@ class StudioArtistInviteService
             ]);
         }
 
-        $this->artistLimit->ensureCanLink(
-            (int) $invite->studio_id,
-            $invite->user_id ? (int) $invite->user_id : null,
-            'invite',
-        );
+        // A pending invite already holds its seat (it was checked, and paid for if it was an
+        // extra artist, when it was sent), so resending it adds nobody and needs no seat check.
 
         $invite->token = StudioInvite::newToken();
         $invite->expires_at = now()->addDays(30);

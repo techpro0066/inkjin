@@ -1285,6 +1285,11 @@
     }
 
     function getBookingFee() {
+      // A Bookpay studio's plan can set the fee: use the picked studio's fee when it has one.
+      var studio = (typeof resolveSelectedStudio === 'function') ? resolveSelectedStudio() : null;
+      if (studio && studio.client_fee !== undefined && studio.client_fee !== null && !isNaN(parseFloat(studio.client_fee))) {
+        return roundCurrency(parseFloat(studio.client_fee));
+      }
       return roundCurrency(bookingFeeClient);
     }
 
@@ -1760,6 +1765,9 @@
         body: JSON.stringify({
           artist_username: bookingArtistUsername,
           tattoo_slug: bookingTattooSlug,
+          // the studio picked: a Bookpay studio's plan can set the booking fee
+          studio_id: (typeof selectedStudioId === 'function') ? selectedStudioId() : null,
+          guest_spot_id: guestSpotId || null,
           cardholder_name: String($('#inputCardName').val() || '').trim(),
           phone: bookingPhone()
         })
@@ -3812,6 +3820,9 @@
           body: JSON.stringify({
             artist_username: bookingArtistUsername,
             tattoo_slug: bookingTattooSlug,
+            // the studio picked: a Bookpay studio's plan can set the booking fee
+            studio_id: (typeof selectedStudioId === 'function') ? selectedStudioId() : null,
+            guest_spot_id: guestSpotId || null,
             cardholder_name: cardholderName || 'Google Pay'
           })
         });
@@ -3897,6 +3908,9 @@
           body: JSON.stringify({
             artist_username: bookingArtistUsername,
             tattoo_slug: bookingTattooSlug,
+            // the studio picked: a Bookpay studio's plan can set the booking fee
+            studio_id: (typeof selectedStudioId === 'function') ? selectedStudioId() : null,
+            guest_spot_id: guestSpotId || null,
             cardholder_name: String((billing && billing.name) || '').trim() || 'Klarna',
             phone: bookingPhone()
           })

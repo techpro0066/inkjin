@@ -25,6 +25,21 @@
 
   @include('artist.partials.profile-settings-tabs', ['activeProfileTab' => 'plans'])
 
-  @include('shared.account.plan-card', ['isFounding' => $isFounding])
+  @include('shared.account.plan-card', [
+    'isFounding' => $isFounding,
+    'foundingEligible' => $foundingEligible ?? false,
+    'foundingBookingFee' => $foundingBookingFee ?? null,
+    'currentPlan' => $currentPlan ?? null,
+    'currentTrial' => $currentTrial ?? null,
+    'billingPeriod' => $billingPeriod ?? null,
+    'billing' => $billing ?? null,
+  ])
+
+  @include('shared.account.plan-catalog', [
+    'catalogPlans' => $catalogPlans ?? [],
+    'catalogFeatures' => $catalogFeatures ?? [],
+    'catalogPeriod' => $catalogPeriod ?? 'm',
+    'billingCard' => $billingCard ?? [],
+  ])
 </div>
 @endsection

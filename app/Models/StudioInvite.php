@@ -9,6 +9,16 @@ use Illuminate\Support\Str;
 
 class StudioInvite extends Model
 {
+    protected static function booted(): void
+    {
+        // Pending invites count as artists: the studio's renewal price follows them.
+        static::saved(function (self $invite): void {
+            if ($invite->wasRecentlyCreated || $invite->wasChanged(['status', 'studio_id'])) {
+                \App\Services\StudioArtistSeats::syncStudios([$invite->studio_id, $invite->getPrevious()['studio_id'] ?? null]);
+            }
+        });
+    }
+
     public const SESSION_TOKEN_KEY = 'studio_artist_invite_token';
 
     public const SESSION_SKIPPED_KEY = 'studio_artist_invite_skipped';

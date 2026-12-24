@@ -14,6 +14,39 @@
   $platformFeeAmount = \App\Models\PlatformFee::amountForCurrency($currencyCode);
   $platformFeeLabel = \App\Support\MoneyCurrency::format($platformFeeAmount, $currencyCode, true);
   $platformFeeHalfLabel = \App\Support\MoneyCurrency::format($platformFeeAmount / 2, $currencyCode, true);
+  // Service fee wording follows the artist's plan:
+  //  flat       = the Booking fee rates amount (Founding, or no plan yet)
+  //  commission = the plan's commission % (plan with "Client booking fee: Yes")
+  //  off        = nothing to pay ("Client booking fee: None", or 0%): options disabled
+  // Same terms checkout charges with (BookingCheckoutPricingService::feeTerms).
+  $feeTerms = app(\App\Services\BookingCheckoutPricingService::class)->feeTerms($ud);
+  $feePlanName = $feeTerms['plan_name'];
+  $feeCommission = (float) ($feeTerms['rate'] ?? 0);
+  $feeCommissionLabel = rtrim(rtrim(number_format($feeCommission, 2, '.', ''), '0'), '.').'%';
+  $feeMode = ['flat' => 'flat', 'commission' => 'commission'][$feeTerms['model']] ?? 'off';
+  $feeEnabled = $feeMode !== 'off';
+  $feeOnPlan = $feePlanName ? ' on your '.$feePlanName.' plan' : '';
+
+  // Live example on a 100 deposit (same maths as the page script below).
+  $feeExampleBase = 100.0;
+  $feeExampleFee = $feeMode === 'commission' ? round($feeExampleBase * $feeCommission / 100, 2) : ($feeMode === 'flat' ? (float) $platformFeeAmount : 0.0);
+  $feeMoney = fn (float $v, bool $cents) => \App\Support\MoneyCurrency::format($v, $currencyCode, ! $cents && fmod(round($v, 2), 1.0) == 0.0);
+  $feeExample = function (string $who) use ($feeMode, $feeExampleBase, $feeExampleFee, $feeMoney, $feePlanName): string {
+      $clientShare = $who === 'client' ? $feeExampleFee : ($who === 'split' ? $feeExampleFee / 2 : 0.0);
+      $clientPays = $feeExampleBase + $clientShare;
+      $youGet = $feeExampleBase - ($feeExampleFee - $clientShare);
+      $deposit = e($feeMoney($feeExampleBase, false));
+      if ($feeMode === 'commission') {
+          return 'On a '.$deposit.' booking: the client pays <strong>'.e($feeMoney($clientPays, true)).'</strong>, Bookpay takes <strong>'
+              .e($feeMoney($feeExampleFee, true)).'</strong> and you get <strong>'.e($feeMoney($youGet, true)).'</strong>, before Stripe’s card fees. The fee is charged with the deposit.';
+      }
+      if ($feeMode === 'off') {
+          return 'On a '.$deposit.' deposit: the client pays <strong>'.e($feeMoney($feeExampleBase, true)).'</strong> and you get <strong>'
+              .e($feeMoney($feeExampleBase, true)).'</strong>, before Stripe’s card fees. Your '.e($feePlanName ?: 'current').' plan has no Bookpay fee.';
+      }
+
+      return 'On a '.$deposit.' deposit: the client pays '.e($feeMoney($clientPays, false)).' and you get '.e($feeMoney($youGet, false)).'. Before Stripe’s card fees.';
+  };
   $fmtRate = static function ($v) {
       if ($v === null || $v === '') {
           return '';
@@ -32,6 +65,12 @@
   .dep-page .fee-card{padding:16px;cursor:pointer;border:1.5px solid var(--line);transition:border-color .15s,background .15s}
   .dep-page .fee-card.on{border:2px solid #3E007C;background:#FBF8FC}
   .dep-page .fee-card .ms.radio{color:#C8BFCC;font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24}
+  .dep-page .fee-grid.is-off .fee-card{cursor:not-allowed;opacity:.5;background:#fff;border:1.5px solid var(--line)}
+  .dep-page .fee-grid.is-off .fee-card .ms.radio{color:#C8BFCC;font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24}
+  .dep-page .fee-example{margin:14px 0 0;border-radius:12px;background:#F7EEFB;padding:13px 16px;color:#1F1A24;font-size:14px;line-height:1.5}
+  .dep-page .fee-example strong{font-weight:800}
+  .dep-page .fee-example a{color:#3E007C;font-weight:700;white-space:nowrap}
+  .dep-page .fee-foot{margin:10px 0 0;color:#8A8290;font-size:12.5px;line-height:1.5}
   .dep-page .fee-card.on .ms.radio{color:#3E007C;font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24}
   .dep-page .field-err{color:var(--red);font-size:12px;margin-top:6px;display:none}
   .dep-page .field-err.on{display:block}
@@ -155,36 +194,48 @@
     <div class="ch">
           <div>
         <h3>Service fee</h3>
-        <div class="faint" style="font-size:12.5px;margin-top:2px">How the {{ $platformFeeLabel }} Bookpay booking fee is handled</div>
+        <div class="faint" style="font-size:12.5px;margin-top:2px">
+          @if($feeMode === 'commission')
+            Who pays the {{ $feeCommissionLabel }} commission on each booking’s total price{{ $feeOnPlan }}.
+          @elseif($feeMode === 'flat')
+            Who pays the {{ $platformFeeLabel }} booking fee{{ $feeOnPlan }}.
+          @else
+            No Bookpay fee{{ $feeOnPlan }}.
+          @endif
+        </div>
                 </div>
               </div>
     <div style="padding:18px 22px">
-      <div class="grid fee-grid" style="grid-template-columns:repeat(3,1fr)">
-        <div class="card fee-card {{ $feeType === 'client' ? 'on' : '' }}" data-fee="client" role="button" tabindex="0">
-          <div class="row" style="justify-content:space-between">
-            <div class="ic"><span class="ms">person</span></div>
-            <span class="ms radio">{{ $feeType === 'client' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
-                </div>
-          <b style="display:block;margin-top:12px;font-size:14.5px">Client pays</b>
-          <div class="faint" style="font-size:12.5px;margin-top:3px;line-height:1.45">{{ $platformFeeLabel }} is added to the client's total</div>
-              </div>
-        <div class="card fee-card {{ $feeType === 'artist' ? 'on' : '' }}" data-fee="artist" role="button" tabindex="0">
+      <div class="grid fee-grid {{ $feeEnabled ? '' : 'is-off' }}" style="grid-template-columns:repeat(3,1fr)" @unless($feeEnabled) aria-disabled="true" data-fee-off="1" @endunless>
+        <div class="card fee-card {{ $feeEnabled && $feeType === 'artist' ? 'on' : '' }}" data-fee="artist" role="button" @if($feeEnabled) tabindex="0" @else tabindex="-1" aria-disabled="true" @endif>
           <div class="row" style="justify-content:space-between">
             <div class="ic"><span class="ms">brush</span></div>
-            <span class="ms radio">{{ $feeType === 'artist' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
-                </div>
+            <span class="ms radio">{{ $feeEnabled && $feeType === 'artist' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+          </div>
           <b style="display:block;margin-top:12px;font-size:14.5px">Artist pays</b>
-          <div class="faint" style="font-size:12.5px;margin-top:3px;line-height:1.45">{{ $platformFeeLabel }} is taken from your payout</div>
-              </div>
-        <div class="card fee-card {{ $feeType === 'split' ? 'on' : '' }}" data-fee="split" role="button" tabindex="0">
+          <div class="faint" style="font-size:12.5px;margin-top:3px;line-height:1.45">{{ $feeMode === 'commission' ? $feeCommissionLabel.' comes out of your payout. Default.' : $platformFeeLabel.' is taken from your payout' }}</div>
+        </div>
+        <div class="card fee-card {{ $feeEnabled && $feeType === 'client' ? 'on' : '' }}" data-fee="client" role="button" @if($feeEnabled) tabindex="0" @else tabindex="-1" aria-disabled="true" @endif>
+          <div class="row" style="justify-content:space-between">
+            <div class="ic"><span class="ms">person</span></div>
+            <span class="ms radio">{{ $feeEnabled && $feeType === 'client' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+          </div>
+          <b style="display:block;margin-top:12px;font-size:14.5px">Client pays</b>
+          <div class="faint" style="font-size:12.5px;margin-top:3px;line-height:1.45">{{ $feeMode === 'commission' ? 'Added to the client’s total as your booking fee' : $platformFeeLabel.' is added to the client’s total' }}</div>
+        </div>
+        <div class="card fee-card {{ $feeEnabled && $feeType === 'split' ? 'on' : '' }}" data-fee="split" role="button" @if($feeEnabled) tabindex="0" @else tabindex="-1" aria-disabled="true" @endif>
           <div class="row" style="justify-content:space-between">
             <div class="ic"><span class="ms">call_split</span></div>
-            <span class="ms radio">{{ $feeType === 'split' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+            <span class="ms radio">{{ $feeEnabled && $feeType === 'split' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
           </div>
           <b style="display:block;margin-top:12px;font-size:14.5px">Split</b>
-          <div class="faint" style="font-size:12.5px;margin-top:3px;line-height:1.45">Client pays {{ $platformFeeHalfLabel }} and you pay {{ $platformFeeHalfLabel }}</div>
+          <div class="faint" style="font-size:12.5px;margin-top:3px;line-height:1.45">{{ $feeMode === 'commission' ? 'Shared equally with the client' : 'Client pays '.$platformFeeHalfLabel.' and you pay '.$platformFeeHalfLabel }}</div>
         </div>
       </div>
+      <p class="fee-example" id="feeExample" aria-live="polite"
+         data-mode="{{ $feeMode }}" data-fee="{{ $feeExampleFee }}" data-base="{{ $feeExampleBase }}"
+         data-symbol="{{ $currencySymbol }}" data-plan="{{ $feePlanName ?: 'current' }}">{!! $feeExample($feeEnabled ? $feeType : 'artist') !!}@unless($feeEnabled) <a href="{{ route('settings.plans') }}">See plans</a>@endunless</p>
+      <p class="fee-foot">Stripe’s card fees are always paid by you and are never shown to the client. The setting applies to new bookings.</p>
       <p id="booking_fee_type_error" class="field-err"></p>
     </div>
   </div>
@@ -301,8 +352,35 @@
     if (fromUser) markDirty();
   }
 
+  // Plan without a booking fee: the options are shown but can't be chosen.
+  var feeOff = !!form.querySelector('[data-fee-off]');
+
+  // "On a €100 deposit: …" line under the options (same maths as the server-rendered text).
+  var feeExampleEl = document.getElementById('feeExample');
+  function feeMoney(v, cents) {
+    var sym = feeExampleEl.getAttribute('data-symbol') || '€';
+    var n = Math.round(v * 100) / 100;
+    var text = cents || n % 1 !== 0 ? n.toFixed(2) : String(n);
+    return sym + text.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function drawFeeExample(who) {
+    if (!feeExampleEl || feeExampleEl.getAttribute('data-mode') === 'off') return;
+    var mode = feeExampleEl.getAttribute('data-mode');
+    var base = parseFloat(feeExampleEl.getAttribute('data-base')) || 100;
+    var fee = parseFloat(feeExampleEl.getAttribute('data-fee')) || 0;
+    var clientShare = who === 'client' ? fee : (who === 'split' ? fee / 2 : 0);
+    var clientPays = base + clientShare;
+    var youGet = base - (fee - clientShare);
+    var b = function (t) { return '<strong>' + t + '</strong>'; };
+    feeExampleEl.innerHTML = mode === 'commission'
+      ? 'On a ' + feeMoney(base, false) + ' booking: the client pays ' + b(feeMoney(clientPays, true)) + ', Bookpay takes ' + b(feeMoney(fee, true)) + ' and you get ' + b(feeMoney(youGet, true)) + ', before Stripe’s card fees. The fee is charged with the deposit.'
+      : 'On a ' + feeMoney(base, false) + ' deposit: the client pays ' + feeMoney(clientPays, false) + ' and you get ' + feeMoney(youGet, false) + '. Before Stripe’s card fees.';
+  }
+
   function setFeeType(value, fromUser) {
+    if (feeOff) return;
     feeTypeInput.value = value;
+    drawFeeExample(value);
     feeCards.forEach(function (card) {
       var on = card.getAttribute('data-fee') === value;
       card.classList.toggle('on', on);

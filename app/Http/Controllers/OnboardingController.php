@@ -361,14 +361,82 @@ class OnboardingController extends Controller
             ? null
             : $inviteService->pendingInviteForUser($user);
 
+        $directory = app(\App\Services\BookpayStudioDirectory::class);
+        $pendingJoin = $lockedLink ? null : $directory->pendingJoin($user);
+        $pendingJoinStudio = $pendingJoin?->studio_id ? Studio::query()->find($pendingJoin->studio_id) : null;
+
         return view('onboarding.studio', $this->onboardingViewData($request) + [
             'activeNav' => 'studio',
+            // Join request sent from this step earlier: show it picked again.
+            'pendingBookpayStudio' => $pendingJoinStudio
+                ? $directory->present($pendingJoinStudio) + ['relationship' => $pendingJoin->relationship]
+                : null,
             'pendingStudioInvite' => $pendingInvite
                 ? $inviteService->presentInviteForOnboarding($pendingInvite)
                 : null,
             'lockedStudioFromInvite' => $lockedLink
                 ? $inviteService->presentLockedStudio($lockedLink)
                 : null,
+        ]);
+    }
+
+    /** Studio step search: studios on Bookpay, by name or city. */
+    public function searchStudios(Request $request)
+    {
+        return response()->json([
+            'results' => app(\App\Services\BookpayStudioDirectory::class)->search((string) $request->query('q', '')),
+        ]);
+    }
+
+    /**
+     * The artist picked their studio from Bookpay: send it a join request, fill the profile's
+     * studio details from the studio, and move on (the studio's approval isn't needed to continue).
+     */
+    private function saveBookpayStudio(Request $request, User $user)
+    {
+        $validated = $request->validate([
+            'studio_id' => ['required', 'integer', 'exists:studios,id'],
+            'studio_relationship_type' => ['required', 'string', Rule::in(UserDetail::STUDIO_RELATIONSHIP_TYPES)],
+        ], [
+            'studio_id.required' => 'Pick your studio again.',
+            'studio_relationship_type.required' => 'Please select your relationship with this studio.',
+            'studio_relationship_type.in' => 'Please select a valid relationship type.',
+        ]);
+
+        $studio = Studio::query()->findOrFail((int) $validated['studio_id']);
+        $result = app(\App\Services\BookpayStudioDirectory::class)
+            ->requestJoinFromOnboarding($user, $studio, $validated['studio_relationship_type']);
+
+        $userDetail = $user->userDetail ?? UserDetail::create(['user_id' => $user->id]);
+        $workspaceType = \App\Services\BookpayStudioDirectory::workspaceType($studio->studio_type);
+        $legacy = $this->onlyExistingUserDetailColumns($userDetail, [
+            'studio_name' => $studio->name,
+            'studio_address' => $studio->address,
+            'street_name' => $studio->street_name,
+            'street_number' => $studio->street_number,
+            'state' => $studio->state,
+            'postal_code' => $studio->postal_code,
+            'google_maps_link' => $studio->google_maps_link,
+            'workspace_type' => $workspaceType === 'collective' ? 'shop' : $workspaceType,
+            'studio_relationship_type' => $validated['studio_relationship_type'],
+        ]);
+        $userDetail->update(array_merge($legacy, array_filter([
+            'city' => $studio->city,
+            'country' => $studio->country,
+        ], fn ($value) => filled($value)), [
+            'current_step' => 4,
+            'completed_steps' => array_values(array_unique(array_merge($userDetail->completed_steps ?? [], [3]))),
+        ]));
+
+        app(\App\Services\StudioArtistInviteService::class)->markSkippedInOnboarding();
+
+        return response()->json([
+            'success' => true,
+            'message' => (int) $result['link']->status === UserStudio::STATUS_ACTIVE
+                ? "You're already part of {$studio->name}."
+                : "Request sent to {$studio->name}.",
+            'nextStep' => 4,
+            'redirect' => route('onboarding.preferences'),
         ]);
     }
 
@@ -1830,6 +1898,10 @@ class OnboardingController extends Controller
                 ]);
             }
 
+            if ($request->input('studio_path') === 'found') {
+                return $this->saveBookpayStudio($request, $user);
+            }
+
             $validated = $request->validate([
                 'studio_name' => ['required', 'string', 'max:255'],
                 'studio_address' => ['required', 'string'],
@@ -1871,6 +1943,8 @@ class OnboardingController extends Controller
                 'relationship' => $relationship,
             ];
 
+            // A manual workplace replaces a join request sent from this step earlier.
+            app(\App\Services\BookpayStudioDirectory::class)->cancelPendingJoins($user);
             UserStudio::syncWorkplace((int) $user->id, $workplace, $clearRelationship);
 
             $legacyStudio = $this->onlyExistingUserDetailColumns($userDetail, [

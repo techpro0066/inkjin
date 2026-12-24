@@ -12,7 +12,9 @@ use App\Models\UserStudio;
 use App\Services\GuestSpotStudioInviteService;
 use App\Services\RevenueSplitChangeService;
 use App\Services\StudioArtistInviteService;
+use App\Services\PlanBillingService;
 use App\Services\StudioArtistLimit;
+use App\Services\StudioArtistSeats;
 use App\Support\ArtistNotificationPreferences;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -335,6 +337,8 @@ class ArtistsController extends Controller
                 'payout_mode' => $validated['payout_mode'] ?? 'split',
                 'revenue_split' => $validated['revenue_split'] ?? 60,
             ]);
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            return $this->actionFailed($request, 'Another change is still in progress. Please try again.', 429);
         } catch (ValidationException $e) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
@@ -346,17 +350,20 @@ class ArtistsController extends Controller
             throw $e;
         }
 
+        $charge = $this->inviteService->lastCharge;
+        $sentMessage = 'Invitation sent'.($charge && $charge['amount'] > 0 ? '. '.$charge['label'].' charged for the extra artist.' : '');
+
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Invitation sent',
+                'message' => $sentMessage,
                 'reload' => true,
             ]);
         }
 
         return redirect()
             ->route('studio.artists.invites')
-            ->with('success', 'Invitation sent');
+            ->with('success', $sentMessage);
     }
 
     public function resendInvite(Request $request, int $invite): JsonResponse|RedirectResponse
@@ -447,13 +454,12 @@ class ArtistsController extends Controller
             return $this->actionFailed($request, 'Join request not found.', 404);
         }
 
+        $charge = null;
         try {
-            $this->artistLimit->ensureCanLink(
-                (int) $studio->id,
-                (int) $link->user_id,
-                'artist',
-                (int) $link->id,
-            );
+            // Adding an artist: above the plan's included number it's charged now (or refused).
+            $charge = app(PlanBillingService::class)->reserveExtraArtist($studio, (int) $link->user_id, $link->user?->email, 'artist');
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            return $this->actionFailed($request, 'Another change is still in progress. Please try again.', 429);
         } catch (ValidationException $e) {
             return $this->actionFailed(
                 $request,
@@ -475,11 +481,12 @@ class ArtistsController extends Controller
         $this->sendJoinRequestAnsweredMail($link, true);
 
         $name = $this->mapArtistBase($link, $this->relationshipLabels())['name'];
+        $paidNote = $charge && $charge['amount'] > 0 ? ' '.$charge['label'].' charged for the extra artist.' : '';
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => $name.' is now one of your artists.',
+                'message' => $name.' is now one of your artists.'.$paidNote,
                 'user_studio_id' => $link->id,
                 'reload' => true,
             ]);
@@ -676,9 +683,10 @@ class ArtistsController extends Controller
         }
 
         $artistCount = 0;
-        $linkedArtistCount = $studio
-            ? $this->artistLimit->countLinkedArtists((int) $studio->id)
-            : 0;
+        // Artists = linked + pending invites; the limit and extra-artist price come from the plan.
+        $seat = $studio ? app(StudioArtistSeats::class)->state($studio) : null;
+        $linkedArtistCount = $seat['count'] ?? 0;
+        $nextArtistQuote = $seat ? app(PlanBillingService::class)->nextArtistQuote($seat) : null;
         $joinRequestCount = 0;
         $inviteCount = 0;
         $guestCount = 0;
@@ -719,8 +727,11 @@ class ArtistsController extends Controller
                 ? asset(ltrim($imagePath, '/'))
                 : null,
             'linkedArtistCount' => $linkedArtistCount,
-            'artistLimit' => StudioArtistLimit::MAX_LINKED_ARTISTS,
-            'artistLimitReached' => $linkedArtistCount >= StudioArtistLimit::MAX_LINKED_ARTISTS,
+            'artistLimit' => $seat ? ($seat['limit'] === PHP_INT_MAX ? null : $seat['limit']) : StudioArtistLimit::MAX_LINKED_ARTISTS,
+            'artistIncluded' => $seat && $seat['included'] !== PHP_INT_MAX ? $seat['included'] : null,
+            'artistLimitReached' => $seat ? $seat['count'] >= $seat['limit'] : false,
+            'artistPlanName' => $seat['plan']?->name,
+            'nextArtistQuote' => $nextArtistQuote,
             'isFounding' => $user->created_at !== null
                 && $user->created_at->lt(\Carbon\Carbon::create(2027, 1, 1)),
             'artistCount' => $artistCount,

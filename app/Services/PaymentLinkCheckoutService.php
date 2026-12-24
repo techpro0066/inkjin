@@ -53,10 +53,23 @@ class PaymentLinkCheckoutService
         $userDetail = $this->artistDetail($link);
         $resolvedPhone = trim((string) ($phone ?: $link->payer_phone ?: $client?->phone_number ?: ''));
 
+        // A link for an existing booking is charged on the fee terms saved with that booking. A commission
+        // was already taken on the whole booking price with its deposit, so it isn't charged again.
+        $terms = $link->booking_id ? $link->booking?->feeTerms() : null;
+        $feeBase = $terms !== null
+            ? (($terms['model'] ?? null) === 'commission' ? 0.0 : null)
+            : max((float) $link->amount, $link->totalAmount());
+
+        // No saved terms: the studio the booking is at (or the studio that sent the link) can set the fee.
+        $studioId = $link->booking?->selectedStudioId() ?: ((int) ($link->studio_id ?? 0) ?: null);
+
         return $this->pricing->totalsForAmount(
             $userDetail,
             (float) $link->amount,
-            $resolvedPhone !== '' ? $resolvedPhone : null
+            $resolvedPhone !== '' ? $resolvedPhone : null,
+            $terms,
+            $feeBase,
+            $studioId
         );
     }
 
@@ -436,6 +449,7 @@ class PaymentLinkCheckoutService
                 'deposit_amount' => $amount,
                 'full_amount_paid' => $isFullPayment,
                 'platform_fee' => $totals['platform_fee'],
+                ...$totals['fee_snapshot'],
                 'processing_fee' => $processingFee ?? 0,
                 'tax_amount' => $totals['tax_amount'],
                 'tax_rate' => $totals['tax_rate'],

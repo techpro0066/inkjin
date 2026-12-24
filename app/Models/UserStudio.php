@@ -81,6 +81,13 @@ class UserStudio extends Model
 
     protected static function booted(): void
     {
+        // The studio's artists changed: its renewal price follows (extra artists, see StudioArtistSeats).
+        static::saved(function (self $link): void {
+            if ($link->wasRecentlyCreated || $link->wasChanged(['status', 'studio_id', 'user_id'])) {
+                \App\Services\StudioArtistSeats::syncStudios([$link->studio_id, $link->getPrevious()['studio_id'] ?? null]);
+            }
+        });
+
         static::saving(function (self $link): void {
             if (empty($link->studio_id) || (int) $link->status !== self::STATUS_ACTIVE || empty($link->user_id)) {
                 return;

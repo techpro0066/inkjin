@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('artist-referrals:process-rewards')->hourly();
         $schedule->command('artists:send-payout-setup-reminders')->daily();
         $schedule->command('signups:purge-unverified-bots')->hourly();
+        $schedule->command('signups:purge-unverified')->dailyAt('03:30')->withoutOverlapping();
         $schedule->command('payment-links:send-session-reminders')->hourly();
         $schedule->command('payment-links:send-expiry-reminders')->hourly();
         $schedule->command('consents:send-due')->everyFifteenMinutes();
@@ -25,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('bookings:send-cancellation-window-reminders')->everyFifteenMinutes();
         $schedule->command('chat:send-message-emails')->everyMinute();
         $schedule->command('guest-spots:expire-holds')->everyFiveMinutes();
+        $schedule->command('plans:expire-trials')->everyFifteenMinutes()->withoutOverlapping();
+        $schedule->command('studio-invites:expire')->hourly()->withoutOverlapping();
         $schedule->command('stripe:sync-requirements')->everyFiveMinutes();
     })
     ->withMiddleware(function (Middleware $middleware): void {
@@ -47,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'webhooks/viva',
             'webhooks/stream-chat',
+            'webhooks/stripe-billing',
             'auth/instagram/deauthorize',
             // Public pages may be reverse-proxied from inkjin.com while APIs hit bookpay.inkjin.com.
             // Session cookies are not shared across that hop, so CSRF tokens cannot be validated.

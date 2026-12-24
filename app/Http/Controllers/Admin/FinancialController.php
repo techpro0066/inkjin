@@ -152,6 +152,17 @@ class FinancialController extends Controller
                     $query->orWhere('id', (int) $search)
                         ->orWhere('booking_id', (int) $search);
                 }
+                // Booking number, e.g. INK-000017-CR (custom request number) or INK-000017-FL / -PL (booking id).
+                if (preg_match('/^INK-0*(\d+)(?:-(FL|PL|CR))?$/i', trim($search), $ref)) {
+                    $number = (int) $ref[1];
+                    $kind = strtoupper($ref[2] ?? '');
+                    if ($kind !== 'CR') {
+                        $query->orWhere('booking_id', $number);
+                    }
+                    if ($kind === 'CR' || $kind === '') {
+                        $query->orWhereHas('booking', fn (Builder $booking) => $booking->where('custom_tattoo_details->custom_request_id', $number));
+                    }
+                }
                 $query->orWhere('stripe_transfer_id', 'like', "%{$search}%")
                     ->orWhereHas('booking.artist', fn (Builder $artist) => $this->searchUser($artist, $search));
             });

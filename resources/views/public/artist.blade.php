@@ -106,6 +106,8 @@
     $showTagline = ($userDetail->display_tagline ?? true) && $tagline !== '';
     $artistPublicName = $userDetail->publicDisplayName();
     $artistHandle = '@'.$userDetail->user_name;
+    // Heading: "@username" when the artist shows their username, else the display name.
+    $artistPageName = $userDetail->publicPageName();
     $foundingArtistBadge = ($isFoundingArtist ?? false)
         ? '<div class="founding-artist-badge"><svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" focusable="false"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3.5v17"></path><path d="M4.6 7.75l14.8 8.5"></path><path d="M4.6 16.25l14.8-8.5"></path></g></svg><span>Founding artist</span></div>'
         : '';
@@ -279,7 +281,7 @@
         $boxHtmlSocial .= '</div>';
     }
     $lookBoxHtml = $boxHtmlAvatar
-        .'<h1>'.e($artistPublicName).'</h1>'
+        .'<h1>'.e($artistPageName).'</h1>'
         .$foundingArtistBadge
         .$boxHtmlTag
         .'<div class="cst-meta" style="position:relative">'.$boxHtmlStudio.$boxHtmlLoc.$boxHtmlSince.'<div class="cst-pop" id="cstpop" hidden></div></div>'
@@ -344,9 +346,11 @@
           @else
         <div class="av av-initials" data-photo role="button" tabindex="0" aria-label="Open {{ $artistPublicName }}'s profile photo" style="cursor:pointer">{{ $userDetail->publicDisplayInitials() }}</div>
           @endif
-      <h1>{{ $artistPublicName }}</h1>
+      <h1>{{ $artistPageName }}</h1>
           {!! $foundingArtistBadge !!}
-      <div class="handle">{{ $artistHandle }}</div>
+      @unless($userDetail->publicNameIsUsername())
+        <div class="handle">{{ $artistHandle }}</div>
+      @endunless
       @if($showTagline)
         <div class="tagline" id="tagline">{{ $tagline }}</div>
       @endif

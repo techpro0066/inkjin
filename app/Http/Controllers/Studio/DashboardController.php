@@ -377,7 +377,12 @@ class DashboardController extends Controller
             && $studio->welcome_seen_at === null
             && $profileComplete;
 
+        // Invite modal: plan-based artist limit and what an extra artist costs.
+        $seat = $studio ? app(\App\Services\StudioArtistSeats::class)->state($studio) : null;
+
         return view('studio.dashboard', array_merge($paymentLinkModal, [
+            'artistLimitReached' => $seat ? $seat['count'] >= $seat['limit'] : false,
+            'nextArtistQuote' => $seat ? app(\App\Services\PlanBillingService::class)->nextArtistQuote($seat) : null,
             'studio' => $studio,
             'studioName' => $studioName,
             'studioEmail' => $studio?->email ?? $user->email,

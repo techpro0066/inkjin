@@ -53,10 +53,11 @@
           </div>
         </button>
       </div>
+      @include('studio.artists.partials.extra-artist-note')
     </div>
     <div class="smf">
       <button type="button" class="btn ghost" data-close>Cancel</button>
-      <button type="button" class="btn" id="inv-send" data-limit-reached="{{ ($artistLimitReached ?? false) ? 'true' : 'false' }}" @disabled($artistLimitReached ?? false)><span class="ms">send</span>Send invite</button>
+      <button type="button" class="btn" id="inv-send" @php($addBlocked = ($artistLimitReached ?? false) || (! empty($nextArtistQuote['charge_now']) && empty($nextArtistQuote['has_card']))) data-limit-reached="{{ $addBlocked ? 'true' : 'false' }}" @disabled($addBlocked)><span class="ms">send</span>{{ ! empty($nextArtistQuote['charge_now']) ? 'Pay '.$nextArtistQuote['charge_now'].' and send invite' : 'Send invite' }}</button>
     </div>
   </div>
 </div>

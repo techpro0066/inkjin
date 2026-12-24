@@ -26,7 +26,7 @@ class AdminUserDeletionService
      * @throws \InvalidArgumentException
      * @throws Throwable
      */
-    public function delete(User $user): array
+    public function delete(User $user, bool $notify = true): array
     {
         if ($user->role === 'admin') {
             throw new \InvalidArgumentException('Admin accounts cannot be deleted from here.');
@@ -46,7 +46,8 @@ class AdminUserDeletionService
         $role = (string) $user->role;
         $userId = (int) $user->id;
 
-        if ($email !== '') {
+        // $notify = false: no "account closed" email (e.g. never-verified sign-ups: the address was never confirmed).
+        if ($notify && $email !== '') {
             try {
                 Mail::to($email)->send(new AdminAccountDeletedMail(
                     firstName: $firstName !== '' ? $firstName : 'there',

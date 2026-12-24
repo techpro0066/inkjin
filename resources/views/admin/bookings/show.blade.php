@@ -74,6 +74,10 @@
           ['label' => 'Consultation date', 'value' => $booking->has_consultation ? ($booking->consultation_date?->format('l, F j, Y') ?: $booking->booking_date?->format('l, F j, Y')) : null],
           ['label' => 'Consultation time', 'value' => $booking->has_consultation && is_array($consultTimes) ? (($consultTimes['start'] ?? '—').' – '.($consultTimes['end'] ?? '—')) : null],
           ['label' => 'Consultation timing', 'value' => $booking->consultation_timing_type],
+          // Free cancellation ends here; the artist's payout waits for this date.
+          ['label' => 'Cancellation date', 'value' => $cancellation
+            ? $cancellation['label'].($cancellation['passed'] ? ' · ended' : ' · still open')
+            : null],
         ],
       ])
 
@@ -82,13 +86,19 @@
         $money = fn (float $amount): string => \App\Support\MoneyCurrency::format($amount, $payCurrency);
       @endphp
       @include('admin.partials.detail-card', [
-        'title' => 'Payment',
+        'title' => 'Payment analysis',
         'rows' => [
           ['label' => 'Deposit', 'value' => $booking->deposit_amount !== null ? $money((float) $booking->deposit_amount) : null],
           ['label' => 'Quoted amount', 'value' => $booking->quoteAmount() > 0 ? $money($booking->quoteAmount()) : null],
           ['label' => 'Total paid', 'value' => $booking->total_amount_paid !== null ? $money((float) $booking->total_amount_paid) : null],
           ['label' => 'Platform fee', 'value' => $booking->platform_fee !== null ? $money((float) $booking->platform_fee) : null],
+          ['label' => 'Stripe fees', 'value' => $payoutAnalysis ? $money($payoutAnalysis['stripe_fee']) : null],
           ['label' => 'Tax', 'value' => $booking->tax_amount !== null ? $money((float) $booking->tax_amount).($booking->tax_label ? ' ('.$booking->tax_label.')' : '') : null],
+          ['label' => 'Payout amount', 'value' => $payoutAnalysis ? $money($payoutAnalysis['payout']) : null],
+          ['label' => 'Artist ('.($payoutAnalysis['artist_percent'] ?? 100).'%)', 'value' => $payoutAnalysis ? $money($payoutAnalysis['artist']) : null],
+          ['label' => 'Studio ('.($payoutAnalysis['studio_percent'] ?? 0).'%)', 'value' => $payoutAnalysis
+            ? ($payoutAnalysis['has_split'] ? $money($payoutAnalysis['studio']).($payoutAnalysis['studio_name'] ? ' · '.$payoutAnalysis['studio_name'] : '') : 'No split')
+            : null],
           ['label' => 'Currency', 'value' => $payCurrency],
           ['label' => 'Provider', 'value' => $booking->payment_provider],
           ['label' => 'Payment intent', 'value' => $booking->payment_intent_id],

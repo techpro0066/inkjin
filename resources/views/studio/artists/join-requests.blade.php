@@ -116,10 +116,11 @@
         <div class="faint" style="font-size:12.5px;margin-top:6px;line-height:1.5">It's locked once you accept and applies to their new bookings at your studio. If you don't agree with it, decline and tell them why.</div>
       </div>
       <div class="help">Once accepted, the artist shows on your studio page and their bookings at your studio show in your calendar.</div>
+      @include('studio.artists.partials.extra-artist-note')
     </div>
     <div class="smf">
       <button type="button" class="btn ghost" data-close>Cancel</button>
-      <button type="button" class="btn" id="rv-accept" data-limit-reached="{{ $artistLimitReached ? 'true' : 'false' }}" @disabled($artistLimitReached) @if($artistLimitReached) title="Artist limit reached" @endif>Accept artist</button>
+      <button type="button" class="btn" id="rv-accept" @php($addBlocked = ($artistLimitReached ?? false) || (! empty($nextArtistQuote['charge_now']) && empty($nextArtistQuote['has_card']))) data-limit-reached="{{ $addBlocked ? 'true' : 'false' }}" @disabled($addBlocked) @if($artistLimitReached) title="Artist limit reached" @endif>{{ ! empty($nextArtistQuote['charge_now']) ? 'Pay '.$nextArtistQuote['charge_now'].' and accept' : 'Accept artist' }}</button>
     </div>
   </div>
 </div>

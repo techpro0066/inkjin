@@ -184,6 +184,16 @@ class ManagedRequestBookingService
     /**
      * @return array{0: string, 1: string, 2: string}|null [from, to, date]
      */
+    /** studios.id this request's booking happens at (its guest spot's studio, or the picked studio). */
+    public function studioIdForRequest(BookingRequest $bookingRequest): ?int
+    {
+        $guestSpot = $this->resolveGuestSpotForRequest($bookingRequest);
+
+        return $guestSpot
+            ? ($guestSpot->studio_id ? (int) $guestSpot->studio_id : null)
+            : $this->resolveStudioIdForRequest($bookingRequest);
+    }
+
     public function firstClientRange(BookingRequest $bookingRequest, string $kind): ?array
     {
         $raw = $kind === 'consult'
@@ -292,7 +302,7 @@ class ManagedRequestBookingService
         }
 
         $clientPhone = $bookingRequest->user?->phone_number;
-        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $clientPhone);
+        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $clientPhone, $studioId);
         $processingFee = app(StripeProcessingFeeService::class)
             ->amountForPaymentIntent($intent);
         $workplaceDetails = $this->workplaceDetailsForRequest($bookingRequest, $studioId);
@@ -320,6 +330,7 @@ class ManagedRequestBookingService
             'payment_status' => 'paid',
             'deposit_amount' => $totals['deposit'],
             'platform_fee' => $totals['platform_fee'],
+            ...$totals['fee_snapshot'],
             'processing_fee' => $processingFee,
             'tax_amount' => $totals['tax_amount'],
             'tax_rate' => $totals['tax_rate'],
@@ -443,7 +454,7 @@ class ManagedRequestBookingService
         }
 
         $clientPhone = $bookingRequest->user?->phone_number;
-        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $clientPhone);
+        $totals = $this->pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $clientPhone, $studioId);
         $workplaceDetails = $this->workplaceDetailsForRequest($bookingRequest, $studioId);
 
         $booking = Booking::create([
@@ -472,6 +483,7 @@ class ManagedRequestBookingService
             'payment_status' => 'paid',
             'deposit_amount' => $totals['deposit'],
             'platform_fee' => $totals['platform_fee'],
+            ...$totals['fee_snapshot'],
             'tax_amount' => $totals['tax_amount'],
             'tax_rate' => $totals['tax_rate'],
             'tax_country' => $totals['tax_country'],

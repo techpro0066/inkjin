@@ -862,7 +862,8 @@ class InkJinController extends Controller
                     return null;
                 }
 
-                $name = $detail->publicDisplayName();
+                // "@username" when the artist shows their username, else their display name.
+                $name = $detail->publicPageName();
                 if ($name === '' || $name === 'Artist') {
                     $fallback = trim(($artistUser->first_name ?? '') . ' ' . ($artistUser->last_name ?? ''));
                     $name = $fallback !== '' ? $fallback : (string) ($detail->user_name ?? 'Artist');
@@ -973,7 +974,8 @@ class InkJinController extends Controller
                 return null;
             }
 
-            $name = $detail ? $detail->publicDisplayName() : '';
+            // "@username" when the artist shows their username, else their display name.
+            $name = $detail ? $detail->publicPageName() : '';
             if ($name === '' || $name === 'Artist') {
                 $fallback = trim(($artistUser->first_name ?? '') . ' ' . ($artistUser->last_name ?? ''));
                 $name = $fallback !== '' ? $fallback : (string) ($detail?->user_name ?? 'Artist');
@@ -1450,8 +1452,18 @@ class InkJinController extends Controller
             ->values()
             ->all();
         $currencyCode = MoneyCurrency::code($userDetail->currency);
-        $bookingFeeClient = app(BookingCheckoutPricingService::class)
-            ->resolveBookingFee($userDetail)['client_fee'];
+        // Fee exactly as checkout will charge it (a commission is a % of the design's whole price).
+        // At a Bookpay studio with a plan, that studio's plan sets the fee: each studio choice
+        // carries its own fee so the page shows the right one when the client picks a studio.
+        $pricingService = app(BookingCheckoutPricingService::class);
+        $resolvedBookingFee = $pricingService->resolveBookingFee($userDetail, (float) $tattoo->min_price, null, $guestSpot?->studio_id ? (int) $guestSpot->studio_id : null);
+        $bookingFeeClient = $resolvedBookingFee['client_fee'];
+        foreach ($studioChoices as $i => $choice) {
+            $choiceStudioId = (int) ($choice['studios_table_id'] ?? 0);
+            $studioChoices[$i]['client_fee'] = $choiceStudioId > 0
+                ? $pricingService->resolveBookingFee($userDetail, (float) $tattoo->min_price, null, $choiceStudioId)['client_fee']
+                : $bookingFeeClient;
+        }
 
         if ($userDetail->scheduling_type == 'auto') {
 
@@ -1542,7 +1554,7 @@ class InkJinController extends Controller
                 'artistPaymentType' => $userDetail->payment_type ?: 'inkjin_account',
                 'minimumDepositType' => $userDetail->minimum_deposit_type ?: 'percentage',
                 'minimumDepositAmount' => (float) ($userDetail->minimum_deposit_amount ?? 30),
-                'bookingFeeType' => $userDetail->booking_fee_type ?: 'client',
+                'bookingFeeType' => $resolvedBookingFee['fee_type'],
                 'bookingFeeClient' => $bookingFeeClient,
                 'currencyCode' => $currencyCode,
                 'currencySymbol' => MoneyCurrency::symbol($currencyCode),
@@ -1584,6 +1596,8 @@ class InkJinController extends Controller
             'tattoo_slug' => ['required', 'string'],
             'cardholder_name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
+            'studio_id' => ['nullable', 'integer', 'min:1'],
+            'guest_spot_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $userDetail = UserDetail::query()
@@ -1623,7 +1637,12 @@ class InkJinController extends Controller
         }
 
         $pricing = app(BookingCheckoutPricingService::class);
-        $totals = $pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $validated['phone'] ?? null);
+        // Same studio as the booking will get (confirm step): its plan can set the fee.
+        [, $feeStudioId] = $this->resolveGuestSpotBookingContext((int) $userDetail->user_id, [
+            'studio_id' => $validated['studio_id'] ?? null,
+            'guest_spot_id' => $validated['guest_spot_id'] ?? null,
+        ]);
+        $totals = $pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $validated['phone'] ?? null, $feeStudioId);
         $depositMeta = $totals['deposit_meta'];
         $bookingFee = $totals['booking_fee'];
         $deposit = (float) $totals['deposit'];
@@ -1666,6 +1685,9 @@ class InkJinController extends Controller
                     'booking_fee_type' => (string) $bookingFee['fee_type'],
                     'booking_fee_client' => (string) $bookingFee['client_fee'],
                     'booking_fee_artist' => (string) $bookingFee['artist_fee'],
+                    'booking_fee_model' => (string) ($bookingFee['model'] ?? ''),
+                    'booking_fee_rate' => (string) ($bookingFee['rate'] ?? ''),
+                    'booking_fee_plan' => (string) ($bookingFee['plan_name'] ?? ''),
                     'tax_amount' => (string) $vat['tax_amount'],
                     'tax_rate' => (string) ($vat['rate'] ?? 0),
                     'tax_country' => (string) ($vat['country_code'] ?? ''),
@@ -1868,7 +1890,7 @@ class InkJinController extends Controller
         }
 
         $pricing = app(BookingCheckoutPricingService::class);
-        $totals = $pricing->checkoutTotals($userDetail, (float) $design->min_price, $payload['phone'] ?? null);
+        $totals = $pricing->checkoutTotals($userDetail, (float) $design->min_price, $payload['phone'] ?? null, $studioId);
         $depositAmount = (float) $totals['deposit'];
         $platformFee = (float) $totals['platform_fee'];
         $processingFee = app(\App\Services\StripeProcessingFeeService::class)
@@ -1911,6 +1933,7 @@ class InkJinController extends Controller
             'payment_status' => 'paid',
             'deposit_amount' => $depositAmount,
             'platform_fee' => $platformFee,
+            ...$totals['fee_snapshot'],
             'processing_fee' => $processingFee,
             'tax_amount' => $taxAmount,
             'tax_rate' => $totals['tax_rate'],
@@ -2373,7 +2396,7 @@ class InkJinController extends Controller
         }
 
         $payload = $validated['booking_payload'];
-        [$guestSpotCheck,, $guestSpotError] = $this->resolveGuestSpotBookingContext(
+        [$guestSpotCheck, $feeStudioId, $guestSpotError] = $this->resolveGuestSpotBookingContext(
             (int) $userDetail->user_id,
             $payload
         );
@@ -2399,7 +2422,7 @@ class InkJinController extends Controller
         }
 
         $pricing = app(BookingCheckoutPricingService::class);
-        $totals = $pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $clientPhone);
+        $totals = $pricing->checkoutTotals($userDetail, (float) $tattoo->min_price, $clientPhone, $feeStudioId);
         $amountCents = MoneyCurrency::toStripeAmount((float) $totals['total_due'], $userDetail->currency);
 
         try {

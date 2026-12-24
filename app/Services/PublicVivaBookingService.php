@@ -148,7 +148,7 @@ class PublicVivaBookingService
         }
 
         $pricing = app(BookingCheckoutPricingService::class);
-        $totals = $pricing->checkoutTotals($userDetail, (float) $design->min_price, $payload['phone'] ?? $bookingUser->phone_number);
+        $totals = $pricing->checkoutTotals($userDetail, (float) $design->min_price, $payload['phone'] ?? $bookingUser->phone_number, $studioId);
         $depositAmount = (float) $totals['deposit'];
         $platformFee = (float) $totals['platform_fee'];
         $taxAmount = (float) $totals['tax_amount'];
@@ -192,6 +192,7 @@ class PublicVivaBookingService
             'payment_status' => 'paid',
             'deposit_amount' => $depositAmount,
             'platform_fee' => $platformFee,
+            ...$totals['fee_snapshot'],
             'tax_amount' => $taxAmount,
             'tax_rate' => $totals['tax_rate'],
             'tax_country' => $totals['tax_country'],

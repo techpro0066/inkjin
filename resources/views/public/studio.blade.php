@@ -323,7 +323,8 @@
                 <div class="sp-av">{{ $artist['initials'] }}</div>
               @endif
               <h3>{{ $artist['name'] }}</h3>
-              <div class="sp-h">{{ trim(($artist['handle'] ?? '').' · '.($artist['relationship'] ?? ''), ' ·') }}</div>
+              {{-- the handle isn't repeated when the name already is the @username --}}
+              <div class="sp-h">{{ trim((($artist['handle'] ?? '') !== $artist['name'] ? ($artist['handle'] ?? '') : '').' · '.($artist['relationship'] ?? ''), ' ·') }}</div>
               @if(! empty($artist['styles']))
                 <div class="sp-tags">
                   @foreach($artist['styles'] as $style)

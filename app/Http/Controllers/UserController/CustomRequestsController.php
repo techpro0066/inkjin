@@ -174,7 +174,7 @@ class CustomRequestsController extends Controller
         }
 
         $quotePrice = $customRequest->checkoutPriceAmount();
-        $totals = $this->pricing->checkoutTotals($userDetail, $quotePrice, Auth::user()?->phone_number);
+        $totals = $this->pricing->checkoutTotals($userDetail, $quotePrice, Auth::user()?->phone_number, app(\App\Services\CustomRequestBookingService::class)->studioIdForCustomRequest($customRequest));
         $deposit = (float) $totals['deposit'];
         $balance = max(0, $quotePrice - $deposit);
 
@@ -239,7 +239,7 @@ class CustomRequestsController extends Controller
             return response()->json(['message' => 'Stripe is not configured.'], 500);
         }
 
-        $totals = $this->pricing->checkoutTotals($userDetail, $customRequest->checkoutPriceAmount(), Auth::user()?->phone_number);
+        $totals = $this->pricing->checkoutTotals($userDetail, $customRequest->checkoutPriceAmount(), Auth::user()?->phone_number, app(\App\Services\CustomRequestBookingService::class)->studioIdForCustomRequest($customRequest));
         $currencyCode = $customRequest->currencyCode();
         $amountCents = MoneyCurrency::toStripeAmount((float) $totals['total_due'], $currencyCode);
 

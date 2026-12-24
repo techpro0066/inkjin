@@ -44,6 +44,16 @@ class Booking extends Model
         'deposit_amount',
         'full_amount_paid',
         'platform_fee',
+        'fee_plan_id',
+        'fee_plan_name',
+        'fee_model',
+        'fee_rate',
+        'fee_base',
+        'fee_total',
+        'fee_payer',
+        'fee_artist_amount',
+        'fee_waived',
+        'fee_source',
         'processing_fee',
         'tax_amount',
         'tax_rate',
@@ -120,6 +130,12 @@ class Booking extends Model
         'rescheduled_at' => 'datetime',
         'deposit_amount' => 'decimal:2',
         'platform_fee' => 'decimal:2',
+        'fee_plan_id' => 'integer',
+        'fee_rate' => 'decimal:2',
+        'fee_base' => 'decimal:2',
+        'fee_total' => 'decimal:2',
+        'fee_artist_amount' => 'decimal:2',
+        'fee_waived' => 'boolean',
         'processing_fee' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'tax_rate' => 'decimal:2',
@@ -854,6 +870,29 @@ class Booking extends Model
             'end_datetime' => $endTime->toDateTimeString(),
             'duration_minutes' => $startTime->diffInMinutes($endTime),
             'duration_hours' => round($startTime->diffInMinutes($endTime) / 60, 2),
+        ];
+    }
+
+    /**
+     * Fee terms saved when this booking was made (for later payments on it), or NULL when it was
+     * booked before fee snapshots existed.
+     *
+     * @return array{model: string, rate: float|null, flat: float|null, payer: string, plan_id: int|null, plan_name: string|null}|null
+     */
+    public function feeTerms(): ?array
+    {
+        if ($this->fee_model === null) {
+            return null;
+        }
+
+        return [
+            'model' => (string) $this->fee_model,
+            'rate' => $this->fee_rate !== null ? (float) $this->fee_rate : null,
+            'flat' => $this->fee_model === 'flat' ? (float) $this->fee_total : null,
+            'payer' => (string) ($this->fee_payer ?: 'none'),
+            'plan_id' => $this->fee_plan_id,
+            'plan_name' => $this->fee_plan_name,
+            'source' => (string) ($this->fee_source ?: 'artist'),
         ];
     }
 }

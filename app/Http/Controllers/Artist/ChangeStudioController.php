@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\UserDetail;
 use App\Models\UserStudio;
 use App\Services\ArtistStudioJoinRequestNotifier;
+use App\Services\BookpayStudioDirectory;
 use App\Services\ArtistDirectStudioInviteService;
 use App\Services\StudioPayoutInviteNotifier;
 use Illuminate\Http\JsonResponse;
@@ -201,45 +202,8 @@ class ChangeStudioController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $studios = Studio::query()
-            ->whereNotNull('user_id')
-            ->where('user_id', '>', 0)
-            ->where(function ($query) use ($q) {
-                $query->where('name', 'like', '%'.$q.'%')
-                    ->orWhere('city', 'like', '%'.$q.'%')
-                    ->orWhere('email', 'like', '%'.$q.'%');
-            })
-            ->orderBy('name')
-            ->limit(12)
-            ->get([
-                'id', 'name', 'address', 'street_name', 'street_number',
-                'city', 'state', 'postal_code', 'country',
-                'studio_type', 'google_maps_link', 'user_id',
-            ]);
-
-        $results = $studios->map(function (Studio $studio) {
-            $name = trim((string) $studio->name);
-            $ini = strtoupper(mb_substr(preg_replace('/\s+/', '', $name) ?: 'ST', 0, 2));
-            $street = trim(trim((string) ($studio->street_number ?? '')).' '.trim((string) ($studio->street_name ?? '')));
-            $addrParts = array_values(array_filter([
-                trim((string) ($studio->address ?? '')) !== '' ? trim((string) $studio->address) : ($street !== '' ? $street : null),
-                trim((string) ($studio->city ?? '')),
-                trim((string) ($studio->postal_code ?? '')),
-                trim((string) ($studio->country ?? '')),
-            ], fn ($p) => $p !== null && $p !== ''));
-
-            return [
-                'id' => $studio->id,
-                'name' => $name,
-                'ini' => $ini,
-                'address' => implode(', ', $addrParts),
-                'type' => $this->studioTypeLabel($studio->studio_type),
-                'workspace_type' => $this->mapStudioType($studio->studio_type),
-                'maps' => $studio->google_maps_link ?: null,
-                'on_bookpay' => true,
-                'has_owner' => ! empty($studio->user_id),
-            ];
-        })->values();
+        // Name or city; an email only matches in full (shared with artist onboarding).
+        $results = app(BookpayStudioDirectory::class)->search($q);
 
         return response()->json(['results' => $results]);
     }

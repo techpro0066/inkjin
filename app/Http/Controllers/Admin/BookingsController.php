@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Services\ArtistPayoutService;
 use App\Support\AdminListPagination;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,11 +49,63 @@ class BookingsController extends Controller
 
     public function show(Booking $booking): View
     {
-        $booking->load(['user', 'artist', 'tattoo', 'paymentLink', 'latestBalanceCollection']);
+        $booking->load(['user', 'artist.userDetail', 'tattoo', 'paymentLink', 'latestBalanceCollection', 'studio']);
 
         return view('admin.bookings.show', [
             'booking' => $booking,
+            'payoutAnalysis' => $this->payoutAnalysis($booking),
+            'cancellation' => $this->cancellationInfo($booking),
         ]);
+    }
+
+    /**
+     * Stripe fee and who gets what, from the same breakdown the artist sees (so the numbers match).
+     *
+     * @return array{stripe_fee: float, payout: float, artist: float, studio: float, artist_percent: int, studio_percent: int, has_split: bool, studio_name: ?string}|null
+     */
+    private function payoutAnalysis(Booking $booking): ?array
+    {
+        try {
+            $payouts = app(ArtistPayoutService::class);
+            $artistDetail = $booking->artist?->userDetail;
+            $breakdown = $payouts->bookingDetailsMoneyBreakdown($booking, $artistDetail);
+            $artistPercent = $breakdown['has_split'] ? $payouts->resolvePayoutArtistPercent($booking, $artistDetail) : 100;
+            $artist = (float) $breakdown['you_get_amount'];
+            $studio = (float) $breakdown['studio_gets_amount'];
+
+            return [
+                'stripe_fee' => (float) $breakdown['stripe_fee_amount'],
+                'payout' => round($artist + $studio, 2),
+                'artist' => $artist,
+                'studio' => $studio,
+                'artist_percent' => $artistPercent,
+                'studio_percent' => max(0, 100 - $artistPercent),
+                'has_split' => (bool) $breakdown['has_split'],
+                'studio_name' => trim((string) ($booking->studio?->name ?? '')) ?: null,
+            ];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    /**
+     * Until when the booking can be cancelled for free; the payout waits for this date.
+     *
+     * @return array{label: string, passed: bool}|null
+     */
+    private function cancellationInfo(Booking $booking): ?array
+    {
+        $deadline = app(ArtistPayoutService::class)->cancellationDeadlineAt($booking);
+        if (! $deadline) {
+            return null;
+        }
+
+        return [
+            'label' => $deadline->copy()->timezone('Europe/Athens')->format('M j, Y · H:i').' (Greece time)',
+            'passed' => now()->gte($deadline),
+        ];
     }
 
     /**

@@ -72,7 +72,7 @@
           <label for="financeSearch" class="block text-xs font-semibold text-on-surface-variant mb-1.5">Search</label>
           <div class="relative">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-lg">search</span>
-            <input id="financeSearch" name="q" value="{{ $filters['q'] }}" placeholder="{{ $section === 'payouts' ? 'Artist, payout or booking ID...' : 'Client, artist or payment ID...' }}" class="w-full text-sm border border-outline-variant/30 rounded-xl pl-9 pr-3 py-2 bg-white text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+            <input id="financeSearch" name="q" value="{{ $filters['q'] }}" placeholder="{{ $section === 'payouts' ? 'Artist, payout ID or booking number (INK-…)' : 'Client, artist or payment ID...' }}" class="w-full text-sm border border-outline-variant/30 rounded-xl pl-9 pr-3 py-2 bg-white text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
           </div>
         </div>
         <div>
@@ -142,7 +142,13 @@
                     <p class="font-semibold">{{ $artist?->name ?: 'Artist #'.($booking?->artist_user_id ?? '—') }}</p>
                     <p class="text-xs text-outline">{{ $artist?->email }}</p>
                   </td>
-                  <td class="px-5 py-4 text-on-surface-variant">#{{ $record->booking_id }}</td>
+                  <td class="px-5 py-4">
+                    @if($booking)
+                      <a href="{{ route('admin.bookings.show', $booking) }}" class="font-semibold text-primary hover:underline whitespace-nowrap">{{ $booking->referenceLabel() }}</a>
+                    @else
+                      <span class="text-on-surface-variant">#{{ $record->booking_id }}</span>
+                    @endif
+                  </td>
                   <td class="px-5 py-4 font-bold">{{ strtoupper($record->currency ?? 'EUR') }} {{ number_format((float) $record->amount, 2) }}</td>
                   <td class="px-5 py-4 text-xs text-on-surface-variant max-w-[180px] truncate" title="{{ $record->stripe_transfer_id }}">{{ $record->stripe_transfer_id ?: '—' }}</td>
                   <td class="px-5 py-4 text-on-surface-variant">{{ $record->created_at?->format('M j, Y') }}</td>

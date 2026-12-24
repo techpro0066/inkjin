@@ -41,6 +41,8 @@ final class ArtistStudioChoices
                 }
                 $choices[] = [
                     'id' => (int) $row->id,
+                    // studios.id when the workplace is a Bookpay studio (its plan can set the fee).
+                    'studios_table_id' => $row->studio_id ? (int) $row->studio_id : null,
                     'name' => $name !== '' ? $name : 'Studio',
                     'street' => $street,
                     'address' => $address,
@@ -115,6 +117,7 @@ final class ArtistStudioChoices
             $name = trim((string) ($choice['name'] ?? ''));
             $out[] = [
                 'id' => $choice['id'] ?? null,
+                'studios_table_id' => $choice['studios_table_id'] ?? null,
                 'name' => $name !== '' ? $name : 'Studio',
                 'label' => $labels[$i] ?? ($name !== '' ? $name : 'Studio'),
                 'address' => trim((string) ($choice['address'] ?? '')),

@@ -9,9 +9,14 @@
   $pendingStudioInvite = $pendingStudioInvite ?? null;
   $lockedStudioFromInvite = $lockedStudioFromInvite ?? null;
   $lockedInviteMode = filled($lockedStudioFromInvite);
+  // Join request sent to a Bookpay studio from this step earlier.
+  $pendingBookpayStudio = $lockedInviteMode ? null : ($pendingBookpayStudio ?? null);
   // Resume path: relationship is only saved for "not on Bookpay"; empty → own space.
   $initialPath = '';
-  if (! $lockedInviteMode && $hasStudio) {
+  if ($pendingBookpayStudio) {
+    $initialPath = 'found';
+    $relSelected = $pendingBookpayStudio['relationship'] ?? $relSelected;
+  } elseif (! $lockedInviteMode && $hasStudio) {
     $initialPath = filled($relSelected) ? 'not_found' : 'own_space';
   }
   $studioTypes = [
@@ -57,6 +62,14 @@
   .addr-in input{border:0;outline:0;font:inherit;flex:1;background:none;min-width:0;padding:2px 0}
   .path-err{color:#C62828;font-size:12.5px;margin-top:8px}
   .path-err.hidden{display:none}
+  .result .rmeta{flex:1;min-width:0}
+  .result .rmeta b{display:block;font-size:14px}
+  .result .rmeta .faint{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .result .logo2{width:38px;height:38px;border-radius:10px;font-size:13px}
+  .result.is-full{cursor:not-allowed;opacity:.6}
+  .result.is-full:hover{background:none}
+  .pill.full{background:#F3EEF4;color:#6B6470}
+  .pill.g{background:#E6F5EC;color:#1E7A43}
   #inviteAcceptBtn:disabled{opacity:.65;cursor:not-allowed}
   @media (max-width:700px){
     .addr-grid-2{grid-template-columns:1fr!important}
@@ -79,6 +92,7 @@
   <input type="hidden" name="latitude" id="latitude" value="">
   <input type="hidden" name="longitude" id="longitude" value="">
   <input type="hidden" name="studio_path" id="studio_path" value="{{ $initialPath }}">
+  <input type="hidden" name="studio_id" id="studio_id" value="{{ $pendingBookpayStudio['id'] ?? '' }}">
 
   <div class="wrap">
     <h1 style="margin-top:6px">Set up your studio<a class="help-q" href="https://help.inkjin.com/en/articles/17200672-setup-step-3-studio" target="_blank" rel="noopener" data-help-article="O3-studio" title="Help with this page" aria-label="Help with this page"><span class="ms">help</span></a></h1>
@@ -146,28 +160,33 @@
         <h3 style="margin-bottom:12px">Your studio</h3>
         <div class="picked">
           <div class="row" style="gap:14px;padding-bottom:12px;border-bottom:1px solid #F0EAF2">
-            <div class="logo2" id="foundLogo">ST</div>
+            <div class="logo2" id="foundLogo">{{ $pendingBookpayStudio['ini'] ?? 'ST' }}</div>
             <div style="flex:1">
               <div class="row" style="gap:8px">
-                <b style="font-size:16px" id="foundName">Studio</b>
+                <b style="font-size:16px" id="foundName">{{ $pendingBookpayStudio['name'] ?? 'Studio' }}</b>
                 <span class="pill g">On Bookpay</span>
               </div>
-              <div class="faint" style="font-size:12.5px" id="foundType">Tattoo Shop</div>
+              <div class="faint" style="font-size:12.5px" id="foundType">{{ $pendingBookpayStudio['type'] ?? 'Tattoo Shop' }}</div>
             </div>
             <button type="button" id="foundChange" style="font-weight:700;color:#3E007C;background:none;border:0;cursor:pointer;font-size:13px;font:inherit">Change</button>
           </div>
-          <div class="kv" style="margin-top:8px"><span>Address</span><span id="foundAddress">—</span></div>
-          <div class="kv">
+          <div class="kv" style="margin-top:8px"><span>Address</span><span id="foundAddress">{{ ($pendingBookpayStudio['address'] ?? '') ?: '—' }}</span></div>
+          <div class="kv" id="foundMapRow" @if(empty($pendingBookpayStudio['maps'])) hidden @endif>
             <span>Map</span>
             <span>
-              <a class="mlk" id="foundMapLink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+              <a class="mlk" id="foundMapLink" href="{{ $pendingBookpayStudio['maps'] ?? '#' }}" target="_blank" rel="noopener">Open in Google Maps</a>
             </span>
           </div>
-          <div class="faint" style="font-size:11.5px;margin-top:6px" id="foundManaged">Managed by studio</div>
+          <div class="faint" style="font-size:11.5px;margin-top:6px" id="foundManaged">The studio manages these details.</div>
         </div>
-        <div class="note" style="margin-top:12px;background:#EEF4FF;border-color:#C9DBFA;color:#1D4EA0;display:block">
-          <b>We’ll send a request to join.</b> They see the relationship you pick below and can confirm or change it when they accept. You can keep setting up your profile now.
+        <div class="note" id="foundNote" style="margin-top:12px;background:#EEF4FF;border-color:#C9DBFA;color:#1D4EA0;display:block">
+          @if($pendingBookpayStudio)
+            <b>Request sent.</b> The studio sees the relationship you picked and can confirm or change it when they accept. You can keep setting up your profile now.
+          @else
+            <b>We’ll send a request to join.</b> They see the relationship you pick below and can confirm or change it when they accept. You can keep setting up your profile now.
+          @endif
         </div>
+        <p id="studio_id_error" class="path-err hidden" role="alert"></p>
       </div>
       <div class="card pad" style="margin-bottom:14px">
         <h3 style="margin-bottom:4px">Your relationship with this studio <span style="color:#C62828">*</span></h3>
@@ -183,6 +202,7 @@
             </label>
           @endforeach
         </div>
+        <p id="studio_relationship_type_found_error" class="field-err hidden" role="alert"></p>
         <div class="help" style="margin-top:10px">Guest spots are set up separately, in Schedule &gt; Guest spots.</div>
       </div>
     </div>
@@ -520,10 +540,19 @@
       return false;
     }
     if (currentPath === 'found') {
-      // Bookpay join not wired yet — force manual path for save.
-      $('#studio_path_error').text('Studio search on Bookpay is coming soon. Choose an option under “Can’t find it?”.').removeClass('hidden');
-      setPath('');
-      return false;
+      if (!$('#studio_id').val()) {
+        setPath('');
+        $('#studio_path_error').text('Pick your studio again, or choose an option under “Can’t find it?”.').removeClass('hidden');
+        return false;
+      }
+      if (!$('input[name="studio_relationship_type_found"]:checked').val()) {
+        setErr('studio_relationship_type_found', 'Please select your relationship with this studio.');
+        if (typeof window.scrollToFirstOnboardingError === 'function') {
+          window.scrollToFirstOnboardingError(document.getElementById('studioForm'));
+        }
+        return false;
+      }
+      return true;
     }
 
     var prefix = activePrefix();
@@ -575,6 +604,15 @@
   function prepareFormData(form) {
     // Ensure disabled path fields don't matter; copy own_* → canonical names
     var fd = new FormData(form);
+    if (currentPath === 'found') {
+      // Bookpay studio: the server takes the address from the studio itself.
+      var found = new FormData();
+      found.set('_token', fd.get('_token') || '');
+      found.set('studio_path', 'found');
+      found.set('studio_id', $('#studio_id').val() || '');
+      found.set('studio_relationship_type', $('input[name="studio_relationship_type_found"]:checked').val() || '');
+      return found;
+    }
     if (currentPath === 'own_space') {
       ['street_number', 'street_name', 'city', 'state', 'postal_code', 'country'].forEach(function (k) {
         fd.set(k, $('#' + 'own_' + k).val() || '');
@@ -662,25 +700,92 @@
       }
     });
 
+    // Studios on Bookpay (name or city). Picking one sends it a join request on save.
     var searchTimer = null;
+    var searchXhr = null;
+    var lastResults = [];
+    function esc(v) {
+      return $('<div>').text(v == null ? '' : String(v)).html();
+    }
+    function renderResults(q, results) {
+      lastResults = results || [];
+      var $list = $('#studioSearchResults').empty();
+      if (!lastResults.length) {
+        $list.prop('hidden', true);
+        $('#studioSearchEmpty').prop('hidden', false).text('No studios on Bookpay match “' + q + '”. Choose an option below.');
+        return;
+      }
+      $('#studioSearchEmpty').prop('hidden', true);
+      lastResults.forEach(function (r, i) {
+        var sub = [r.type, r.address].filter(Boolean).join(' · ');
+        $list.append(
+          '<div class="result' + (r.full ? ' is-full' : '') + '" role="option" tabindex="0" data-i="' + i + '"' + (r.full ? ' aria-disabled="true"' : '') + '>' +
+            '<div class="logo2">' + esc(r.ini) + '</div>' +
+            '<div class="rmeta"><b>' + esc(r.name) + '</b><div class="faint">' + esc(sub) + '</div></div>' +
+            (r.full ? '<span class="pill nd full">No free spots</span>' : '<span class="pill g">On Bookpay</span>') +
+          '</div>'
+        );
+      });
+      $list.prop('hidden', false);
+    }
+    function pickStudio(r) {
+      if (!r || r.full) return;
+      $('#studio_id').val(r.id);
+      $('#foundLogo').text(r.ini || 'ST');
+      $('#foundName').text(r.name || 'Studio');
+      $('#foundType').text(r.type || '');
+      $('#foundAddress').text(r.address || '—');
+      $('#foundMapLink').attr('href', r.maps || '#');
+      $('#foundMapRow').prop('hidden', !r.maps);
+      $('#foundNote').html('<b>We’ll send a request to join.</b> They see the relationship you pick below and can confirm or change it when they accept. You can keep setting up your profile now.');
+      $('#studio_id_error').addClass('hidden').text('');
+      $('#studioSearchResults').prop('hidden', true).empty();
+      $('#studioSearchEmpty').prop('hidden', true);
+      $('#studio_search').val('');
+      setPath('found');
+      var card = document.getElementById('panelFound');
+      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     $('#studio_search').on('input', function () {
       var q = $.trim(this.value);
       clearTimeout(searchTimer);
+      if (searchXhr) { searchXhr.abort(); searchXhr = null; }
       searchTimer = setTimeout(function () {
         if (q.length < 2) {
           $('#studioSearchEmpty').prop('hidden', true);
           $('#studioSearchResults').prop('hidden', true).empty();
           return;
         }
-        // Bookpay studio search API not wired yet — show empty state like O3c.
-        $('#studioSearchResults').prop('hidden', true).empty();
-        $('#studioSearchEmpty').prop('hidden', false)
-          .text('No studios on Bookpay match “' + q + '”.');
+        searchXhr = $.ajax({
+          url: @json(route('onboarding.studio.search')),
+          data: { q: q },
+          headers: { Accept: 'application/json' },
+        }).done(function (data) {
+          renderResults(q, (data && data.results) || []);
+        }).fail(function (xhr) {
+          if (xhr.statusText === 'abort') return;
+          $('#studioSearchResults').prop('hidden', true).empty();
+          $('#studioSearchEmpty').prop('hidden', false).text('Search isn’t available right now. Choose an option below.');
+        });
       }, 250);
+    });
+    $('#studioSearchResults').on('click', '.result', function () {
+      pickStudio(lastResults[+$(this).attr('data-i')]);
+    }).on('keydown', '.result', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        pickStudio(lastResults[+$(this).attr('data-i')]);
+      }
+    });
+    $('#foundRelGrid').on('change', 'input[type=radio]', function () {
+      syncPo($('#foundRelGrid'));
+      $('#studio_relationship_type_found_error').addClass('hidden').text('');
     });
 
     $('#foundChange').on('click', function () {
+      $('#studio_id').val('');
       setPath('');
+      $('#studio_search').trigger('focus');
     });
 
   $('#studioForm').on('submit', function (e) {
@@ -718,7 +823,7 @@
       .fail(function (xhr) {
         if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
             $.each(xhr.responseJSON.errors, function (k, messages) {
-              setErr(k, messages[0]);
+              setErr(currentPath === 'found' && k === 'studio_relationship_type' ? 'studio_relationship_type_found' : k, messages[0]);
             });
             if (typeof window.scrollToFirstOnboardingError === 'function') {
               window.scrollToFirstOnboardingError(document.getElementById('studioForm'));

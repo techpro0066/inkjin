@@ -58,6 +58,11 @@ return [
     'stripe' => [
         'key' => env('STRIPE_KEY'),
         'secret' => env('STRIPE_SECRET'),
+        // Artist plan billing (subscriptions on the platform account). Signing secret of the
+        // webhook endpoint /webhooks/stripe-billing in Stripe > Developers > Webhooks.
+        'billing_webhook_secret' => env('STRIPE_BILLING_WEBHOOK_SECRET'),
+        // Stripe emails plan receipts/invoices (Settings > Customer emails): the page says so.
+        'billing_receipts_emailed' => (bool) env('STRIPE_BILLING_RECEIPTS_EMAILED', false),
         'connect' => [
             'default_country' => env('STRIPE_CONNECT_DEFAULT_COUNTRY', 'GR'),
             'locale' => env('STRIPE_CONNECT_LOCALE', 'en-US'),
