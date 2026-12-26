@@ -903,16 +903,14 @@ class UserController extends Controller
 
         $typeLabel = match ($typeKey) {
             UserPayout::TYPE_ARTIST => 'Artist Stripe',
-            UserPayout::TYPE_STUDIO => 'Studio account',
+            UserPayout::TYPE_STUDIO => 'Studio revenue split',
             UserPayout::TYPE_INKJIN => 'Inkjin account',
             '' => 'Not set',
             default => ucwords(str_replace('_', ' ', $typeKey)),
         };
 
-        if ($typeKey === UserPayout::TYPE_STUDIO) {
-            return [$typeLabel, 'Via studio'];
-        }
-
+        // Studio revenue split: the artist's share still goes to the artist's own Stripe account,
+        // so the status below is the artist's Stripe status, as for a direct artist account.
         if (! $active || ! filled($active->stripe_account_id)) {
             return [$typeLabel === 'Not set' ? 'Artist Stripe' : $typeLabel, 'Not connected'];
         }

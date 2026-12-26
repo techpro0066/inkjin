@@ -29,6 +29,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -392,6 +393,19 @@ class ArtistDashboardController extends Controller
             ], 422);
         }
 
+        // Resend after the page reloaded on a phone: the page only knows the masked email, so the
+        // details come from the step saved when the code was first sent.
+        $cachedPending = $this->paymentLinkCachedOtp($code);
+        if ($cachedPending && trim((string) $request->input('email')) === '') {
+            $request->merge([
+                'name' => $request->input('name') ?: ($cachedPending['name'] ?? ''),
+                'email' => $cachedPending['email'] ?? '',
+                'phone' => $request->input('phone') ?: ($cachedPending['phone'] ?? ''),
+                'slot_ymd' => $request->input('slot_ymd') ?: ($cachedPending['slot_ymd'] ?? null),
+                'slot_time' => $request->input('slot_time') ?: ($cachedPending['slot_time'] ?? null),
+            ]);
+        }
+
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email'],
@@ -422,14 +436,18 @@ class ArtistDashboardController extends Controller
         }
 
         $email = mb_strtolower(trim((string) $request->input('email')));
-        $request->session()->put($this->paymentLinkOtpSessionKey($code), [
+        $pendingStep = [
             'name' => trim((string) $request->input('name')),
             'email' => $email,
             'phone' => trim((string) $request->input('phone')),
             'slot_ymd' => $request->input('slot_ymd'),
             'slot_time' => $request->input('slot_time'),
             'expires_at' => now()->addMinutes(10)->timestamp,
-        ]);
+        ];
+        $request->session()->put($this->paymentLinkOtpSessionKey($code), $pendingStep);
+        // Also kept by link, not by browser session: phones often reload the page with a new session
+        // while the client reads the code in their mail app. Cleared once the code is verified.
+        Cache::put($this->paymentLinkOtpCacheKey($code), $pendingStep, now()->addMinutes(10));
 
         return $otpResponse;
     }
@@ -452,6 +470,15 @@ class ArtistDashboardController extends Controller
         }
 
         $pending = $request->session()->get($this->paymentLinkOtpSessionKey($code));
+        if (! is_array($pending) || empty($pending['email'])) {
+            $pending = $this->paymentLinkCachedOtp($code);
+        }
+        if (is_array($pending) && ! empty($pending['email']) && trim((string) $request->input('email')) === '') {
+            $request->merge(['email' => $pending['email']]);
+        }
+        if (is_array($pending) && trim((string) $request->input('name')) === '' && ! empty($pending['name'])) {
+            $request->merge(['name' => $pending['name']]); // a new client's account gets their real name
+        }
         $otpResponse = app(InkJinController::class)->verifyBookingOtp(
             $request,
             app(PublicBookingEmailVerificationService::class)
@@ -502,6 +529,7 @@ class ArtistDashboardController extends Controller
             'expires_at' => now()->addMinutes(45)->timestamp,
         ]);
         $request->session()->forget($this->paymentLinkOtpSessionKey($code));
+        Cache::forget($this->paymentLinkOtpCacheKey($code));
 
         $paymentLink->refresh();
         $otpData['checkout'] = $this->paymentLinkCheckoutPayload($paymentLink, $phone);
@@ -888,6 +916,36 @@ class ArtistDashboardController extends Controller
         return 'payment_link_otp.'.$code;
     }
 
+    /** The "code sent" step of a payment link, kept by link (survives a new browser session). */
+    private function paymentLinkOtpCacheKey(string $code): string
+    {
+        return 'payment_link_otp:'.$code;
+    }
+
+    private function paymentLinkCachedOtp(string $code): ?array
+    {
+        $pending = Cache::get($this->paymentLinkOtpCacheKey($code));
+        if (! is_array($pending) || empty($pending['email'])) {
+            return null;
+        }
+        if (empty($pending['expires_at']) || now()->timestamp > (int) $pending['expires_at']) {
+            Cache::forget($this->paymentLinkOtpCacheKey($code));
+
+            return null;
+        }
+
+        return $pending;
+    }
+
+    /** "techpro@gmail.com" → "t•••@gmail.com" */
+    private function maskEmail(string $email): string
+    {
+        [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
+        $first = mb_substr($local, 0, 1);
+
+        return $domain !== '' ? $first.'•••@'.$domain : $first.'•••';
+    }
+
     private function balanceCollectionByCode(string $code): ?BalanceCollection
     {
         return BalanceCollection::query()
@@ -1077,6 +1135,11 @@ class ArtistDashboardController extends Controller
     private function paymentLinkPendingOtp(Request $request, string $code): ?array
     {
         $pending = $request->session()->get($this->paymentLinkOtpSessionKey($code));
+        $fromCache = false;
+        if (! is_array($pending) || empty($pending['email'])) {
+            $pending = $this->paymentLinkCachedOtp($code);
+            $fromCache = true;
+        }
         if (! is_array($pending) || empty($pending['email'])) {
             return null;
         }
@@ -1091,8 +1154,24 @@ class ArtistDashboardController extends Controller
 
         if ($otpExpired || $pendingExpired) {
             $request->session()->forget($this->paymentLinkOtpSessionKey($code));
+            Cache::forget($this->paymentLinkOtpCacheKey($code));
 
             return null;
+        }
+
+        if ($fromCache) {
+            // Restored without this browser's session: show where the code went, never the full
+            // details (the client re-enters nothing; the server knows them).
+            return [
+                'name' => '',
+                'email' => '',
+                'email_masked' => $this->maskEmail($email),
+                'phone' => '',
+                'slot_ymd' => $pending['slot_ymd'] ?? null,
+                'slot_time' => $pending['slot_time'] ?? null,
+                'restored' => true,
+                'resend_available_in_seconds' => $emailVerification->cooldownRemainingSeconds($email),
+            ];
         }
 
         return [

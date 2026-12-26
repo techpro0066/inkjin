@@ -716,6 +716,31 @@
       });
     }
 
+    // Where the code went: the typed email, or the masked one after a reload on a phone.
+    function contactEmailLabel() {
+      return contact.email || (pendingOtp && pendingOtp.email_masked) || '';
+    }
+
+    // Backup on this phone of the details typed so far (refills the form after a reload).
+    var contactBackupKey = 'bookpay_pl_contact_' + @json($paymentLink->code);
+    function saveContactBackup() {
+      try {
+        localStorage.setItem(contactBackupKey, JSON.stringify({
+          name: contact.name, email: contact.email, phone: contact.phone, saved_at: Date.now()
+        }));
+      } catch (e) {}
+    }
+    function clearContactBackup() {
+      try { localStorage.removeItem(contactBackupKey); } catch (e) {}
+    }
+    function readContactBackup() {
+      try {
+        var saved = JSON.parse(localStorage.getItem(contactBackupKey) || 'null');
+        if (!saved || !saved.email || (Date.now() - (saved.saved_at || 0)) > 24 * 3600 * 1000) return null;
+        return saved;
+      } catch (e) { return null; }
+    }
+
     if (bookBtn) {
       bookBtn.addEventListener('click', function () {
         if (bookBtn.disabled) return;
@@ -764,6 +789,7 @@
           };
           if (continueBtn) continueBtn.textContent = 'Sending...';
           setContactError('');
+          saveContactBackup();
           return sendOtp().then(function (result) {
           if (result.status === 429 || (result.data && result.data.sent === false)) {
             if (result.data && result.data.resend_available_in_seconds) {
@@ -811,7 +837,7 @@
         sendOtp().then(function (result) {
           if (result.status === 200 && result.data && result.data.sent) {
             if (otpStatus) {
-              otpStatus.textContent = '6-digit code sent to ' + contact.email + '.';
+              otpStatus.textContent = '6-digit code sent to ' + contactEmailLabel() + '.';
               otpStatus.classList.remove('hidden');
             }
             startResendCountdown(result.data.resend_available_in_seconds || 60);
@@ -891,10 +917,46 @@
         return;
       }
       if (checkoutStep === 'booked') {
+        clearContactBackup();
         showView('booked');
         return;
       }
-      if (!pendingOtp || !pendingOtp.email) return;
+      if (pendingOtp && pendingOtp.restored) {
+        // Page reloaded with a new session (phone switched to the mail app): carry on at the code
+        // step. The server knows the details; the page only shows the masked email.
+        contact = { name: '', email: '', phone: '' };
+        var backup = readContactBackup();
+        if (backup) {
+          if (nameInput && !nameInput.value) nameInput.value = backup.name || '';
+          if (emailInput && !emailInput.value) emailInput.value = backup.email || '';
+        }
+        if (otpEmailLabel) otpEmailLabel.textContent = pendingOtp.email_masked || '';
+        if (otpStatus) {
+          otpStatus.textContent = '6-digit code sent to ' + (pendingOtp.email_masked || 'your email') + '.';
+          otpStatus.classList.remove('hidden');
+        }
+        if (otpCodeInput) otpCodeInput.value = '';
+        if (pendingOtp.resend_available_in_seconds) {
+          startResendCountdown(pendingOtp.resend_available_in_seconds);
+        }
+        showView('otp');
+        return;
+      }
+      if (!pendingOtp || !pendingOtp.email) {
+        var saved = readContactBackup();
+        if (saved) {
+          if (nameInput && !nameInput.value) nameInput.value = saved.name || '';
+          if (emailInput && !emailInput.value) emailInput.value = saved.email || '';
+          if (saved.phone) {
+            if (window.InkjinPhoneCountry) {
+              window.InkjinPhoneCountry.setFullPhone('pl', saved.phone);
+            } else if (phoneInput && !phoneInput.value) {
+              phoneInput.value = saved.phone;
+            }
+          }
+        }
+        return;
+      }
       contact = {
         name: pendingOtp.name || '',
         email: pendingOtp.email || '',
